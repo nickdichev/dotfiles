@@ -25,8 +25,11 @@ in
       enable = true;
       settings = {
         git = {
-          pagers = [
-            { externalDiffCommand = "difft --color=always"; }
+          diffRenderers = [
+            {
+              type = "extDiff";
+              command = "difft --color=always";
+            }
           ];
         };
       };
