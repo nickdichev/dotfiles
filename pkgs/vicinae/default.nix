@@ -6,7 +6,7 @@
 }:
 
 let
-  version = "0.29.2";
+  version = "0.31.0";
 in
 stdenvNoCC.mkDerivation {
   pname = "vicinae";
@@ -14,7 +14,7 @@ stdenvNoCC.mkDerivation {
 
   src = fetchurl {
     url = "https://github.com/vicinaehq/vicinae/releases/download/v${version}/Vicinae.dmg";
-    hash = "sha256-el8p0VnIHL9Jr1QA2PnLsuZbsGpy3Q1Ok8hIqtPqpOA=";
+    hash = "sha256-DgzsbpPe7pilVznQH9PNv0z46hQCd9pASt/HMD4OMmg=";
   };
 
   sourceRoot = ".";

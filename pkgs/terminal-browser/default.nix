@@ -40,20 +40,20 @@
 }:
 
 let
-  version = "0.13.4";
+  version = "0.16.4";
 
   sources = {
     aarch64-darwin = {
       suffix = "darwin-arm64";
-      hash = "sha256-8BcjDHjGCgfvRFGh6wqScn8LlVqPzYeuw1iRDF0MA8c=";
+      hash = "sha256-tVbble0mMHq+6o6u3V825rC7AVpD18F0Qv7Cld1p1ZU=";
     };
     aarch64-linux = {
       suffix = "linux-arm64";
-      hash = "sha256-DPVn2CGJlaJPts5LBsB8z1ioxReQYFgIc1Xx4vrRlp8=";
+      hash = "sha256-/muPBWrrhkgi5JRqwbaUH7qL8XzbAB71rRkSe8R3LTA=";
     };
     x86_64-linux = {
       suffix = "linux-x64";
-      hash = "sha256-YnfaqrqxZxGrPxlhzf+tnvrF5wrFXVB24shkltZJ06Q=";
+      hash = "sha256-ii5mGOOJyffeDIcSs7/Ert5nn6uVx+gLtvP/6klBO5Y=";
     };
   };
 

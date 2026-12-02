@@ -6,7 +6,7 @@
 }:
 
 let
-  version = "2.4.2";
+  version = "2.5.3";
 in
 stdenv.mkDerivation {
   pname = "orcaslicer";
@@ -14,7 +14,7 @@ stdenv.mkDerivation {
 
   src = fetchurl {
     url = "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${version}/OrcaSlicer_Mac_universal_V${version}.dmg";
-    hash = "sha256-4V57sbZiFOxulrFps4gAQXnE9fcF7/za+MgNSZLuA2Y=";
+    hash = "sha256-e8FimL9FL2xJfmOcfofX+RclwHWLqXgo+0goKhKa97w=";
   };
 
   sourceRoot = ".";
@@ -24,8 +24,10 @@ stdenv.mkDerivation {
   dontStrip = true;
   dontPatchShebangs = true;
 
+  # -snld: 2.5+ bundles a MacOS/python -> ../Resources/python symlink, which
+  # 7zz otherwise drops as "dangerous".
   unpackPhase = ''
-    7zz x -y -x'!Applications' $src 'OrcaSlicer.app'
+    7zz x -y -snld -x'!Applications' $src 'OrcaSlicer.app'
   '';
 
   installPhase = ''

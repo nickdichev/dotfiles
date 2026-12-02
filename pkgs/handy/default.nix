@@ -6,16 +6,16 @@
 }:
 
 let
-  version = "0.9.8";
+  version = "0.10.2";
 
   sources = {
     aarch64-darwin = {
       url = "https://github.com/cjpais/Handy/releases/download/v${version}/Handy_${version}_aarch64.dmg";
-      hash = "sha256-gawFqq9Pr6YoJrtAxc8LwMgT+2/IJVSXSA52JiB3lBc=";
+      hash = "sha256-uLiT+/noJiq7DjY8sKxnFcxp6sL9b/2MB4UngIOg48o=";
     };
     x86_64-darwin = {
       url = "https://github.com/cjpais/Handy/releases/download/v${version}/Handy_${version}_x64.dmg";
-      hash = "sha256-A7PttE7vRIGHZDxAr4YmICiBN0+VLJzDA5hI/2+cGxs=";
+      hash = "sha256-Ghvf6suTvLkSCe5NqKaCSMvI2LAWiCQHXIoChmsHnbQ=";
     };
   };
 

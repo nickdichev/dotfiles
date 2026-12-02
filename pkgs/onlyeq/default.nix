@@ -6,7 +6,7 @@
 }:
 
 let
-  version = "1.2.7";
+  version = "1.3.0";
 in
 stdenv.mkDerivation {
   pname = "onlyeq";
@@ -14,7 +14,7 @@ stdenv.mkDerivation {
 
   src = fetchurl {
     url = "https://github.com/zollans/OnlyEQ/releases/download/v${version}/OnlyEQ.app.zip";
-    hash = "sha256-yrjlR3duvACLV6KL+1G88WthabuoDB2kdyuh1MMuTRE=";
+    hash = "sha256-hkHAWcZtfEa1SV5sjz4XTCTP0hEvkaS+PLlAQtfYxpA=";
   };
 
   sourceRoot = ".";

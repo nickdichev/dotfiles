@@ -12,24 +12,24 @@
 }:
 
 let
-  version = "0.15.1";
+  version = "0.18.0";
 
   sources = {
     aarch64-darwin = {
       file = "Zedis-aarch64.dmg";
-      hash = "sha256-9Z3l8W6Mty/s6cbcQBGP9msy2yPYLPZlNH7fJHyT2Gw=";
+      hash = "sha256-AhuKY6RD5T5bQV3yMoVypVHWnxFVrf10bM98J4BlYHA=";
     };
     x86_64-darwin = {
       file = "Zedis-x86_64.dmg";
-      hash = "sha256-uiosbscLFSuhvn+XLxdlVZwfXajwkOnOmW1OrPOHt3Q=";
+      hash = "sha256-YlkOjMK/Qat5Ix2sj3sjt2Mdw2km0/pG/8H+t6qJfOU=";
     };
     aarch64-linux = {
       file = "zedis-linux-aarch64.tar.gz";
-      hash = "sha256-k3x2Kk15uefnbmizDkyvjbJWU5K7HO/oUtOMy/wRv3k=";
+      hash = "sha256-ntWZSYaXp8cEb2iEdxLDwo/TJTmDND/Nm3PZDNezSss=";
     };
     x86_64-linux = {
       file = "zedis-linux-x86_64.tar.gz";
-      hash = "sha256-BdgT+ebV02Yfi1uc92Dw2MKMscw2GdH67UaId3efZHc=";
+      hash = "sha256-8dW6Sbzp2a6bUn8flM1FIBWAi4XcmJ/XDAZvoH5Nn84=";
     };
   };
 

@@ -15,20 +15,20 @@
   fontconfig,
 }:
 let
-  version = "0.1.12";
+  version = "0.1.18";
   herdr-core = callPackage ../herdr-core { };
   sources = {
     aarch64-darwin = {
       target = "macos-aarch64";
-      sha256 = "006a4f68409a79548d1aa6c5f99da8911b7d14910ef2ac6bd1a3dce634ca5d03";
+      sha256 = "fd646b4a6db2c3e9b4700be7d10153440cb799c960b082d4ab60a5fd63f9372a";
     };
     aarch64-linux = {
       target = "linux-aarch64";
-      sha256 = "749f31d30e3f4d7e24e2748f74d9cb4a9bdda4c968027abaffb6fb239ffeb694";
+      sha256 = "3bf51505cb1e7d61e63ccdc2655e8819f4b452babead9922fe4bb6fe69e91350";
     };
     x86_64-linux = {
       target = "linux-x86_64";
-      sha256 = "a265e6c925c487458406741ffa09d2fa0d3d4bd401a34ed8c01c336108e57c1f";
+      sha256 = "8a11edd79dd40b349f7286cf51910b62e21136daf8f03005a9fd2c4dc5830f83";
     };
   };
   source = sources.${stdenv.hostPlatform.system};

@@ -8,11 +8,11 @@
 
 stdenv.mkDerivation rec {
   pname = "bitwarden-desktop-bin";
-  version = "2026.9.1";
+  version = "2026.11.0";
 
   src = fetchurl {
-    url = "https://github.com/bitwarden/clients/releases/download/desktop-v${version}/Bitwarden-${version}-universal-mac.zip";
-    hash = "sha256-jLa62zqK93zD5LBg+hSFjNf9dL5zYLG26Y3eGv7UCdI=";
+    url = "https://github.com/bitwarden/clients/releases/download/desktop-v${version}/bit-Bitwarden-${version}-universal-mac.zip";
+    hash = "sha256-5jWwfhzD8FqWTic8ALxqOSoh5z/5fNLTs6lnnn1ROvc=";
   };
 
   sourceRoot = ".";

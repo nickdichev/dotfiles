@@ -6,7 +6,7 @@
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     llm-agents.url = "github:numtide/llm-agents.nix";
     codex-profiles = {
-      url = "github:Ducksss/codex-profiles/v1.3.0";
+      url = "github:Ducksss/codex-profiles/v1.4.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     devenv.url = "github:cachix/devenv/v2.4.0";
@@ -18,7 +18,7 @@
     };
 
     terminal-browser-src = {
-      url = "github:zenbu-labs/terminal-browser/v0.13.4";
+      url = "github:zenbu-labs/terminal-browser/v0.16.4";
       flake = false;
     };
 

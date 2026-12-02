@@ -5,7 +5,7 @@
 }:
 
 let
-  version = "0.83.0";
+  version = "0.88.0";
 in
 stdenv.mkDerivation {
   pname = "tablepro";
@@ -14,7 +14,7 @@ stdenv.mkDerivation {
   src = fetchurl {
     # Universal (arm64 + x86_64) app bundle.
     url = "https://github.com/TableProApp/TablePro/releases/download/v${version}/TablePro-${version}.tar.xz";
-    hash = "sha256-PioL1eIeFjcQSpyDISm7rtj1MGasWC1INkzJu34mUMI=";
+    hash = "sha256-HvbQOH07Sh/WV8poak0hySP2yTzDMKZ0Ul9I17cPxzc=";
   };
 
   sourceRoot = ".";

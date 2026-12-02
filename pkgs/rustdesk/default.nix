@@ -6,16 +6,16 @@
 }:
 
 let
-  version = "1.5.0";
+  version = "1.5.3";
 
   sources = {
     aarch64-darwin = {
       url = "https://github.com/rustdesk/rustdesk/releases/download/${version}/rustdesk-${version}-aarch64.dmg";
-      hash = "sha256-OSmwpDIefQ9WGjFwWXmL6ILWXezFloHrdwYfjv5W+/Q=";
+      hash = "sha256-5tMPoWM9dyxIk1kHwgjKTlVahW+yA4rzqqh6MnwpNgs=";
     };
     x86_64-darwin = {
       url = "https://github.com/rustdesk/rustdesk/releases/download/${version}/rustdesk-${version}-x86_64.dmg";
-      hash = "sha256-HKPL++fyvSi1DJP81Q1KC2cdx20YvifOqZ06ZXZ+tSY=";
+      hash = "sha256-dNBuay4nOhKOjTYxPjDUfbIGP0U6QjXtTZ5c39+b5Tg=";
     };
   };
 
