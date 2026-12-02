@@ -31,7 +31,7 @@ in
     ./hammerspoon.nix
     (import ./terminal.nix { inherit inputs; })
     (import ./utils.nix { inherit inputs; })
-    (import ./window-manager { inherit inputs; })
+    ./window-manager
   ];
 
   options.profiles = {

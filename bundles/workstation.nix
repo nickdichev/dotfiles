@@ -19,7 +19,6 @@
     ssh.enable = true;
     terminal.enable = true;
     utils.enable = true;
-    # OmniWM is still available: windowManager.manager = "omniwm".
     windowManager.manager = "aerospace";
     wrk.enable = true;
   };

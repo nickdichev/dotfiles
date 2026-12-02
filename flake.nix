@@ -97,7 +97,7 @@
         ssh = import ./modules/ssh.nix;
         terminal = import ./modules/terminal.nix { inherit inputs; };
         utils = import ./modules/utils.nix { inherit inputs; };
-        window-manager = import ./modules/window-manager { inherit inputs; };
+        window-manager = ./modules/window-manager;
         sesame = import ./modules/sesame.nix;
         wrk = import ./modules/wrk.nix;
       };

@@ -1,4 +1,3 @@
-{ inputs }:
 {
   config,
   lib,
@@ -20,18 +19,11 @@ let
       # Keeps Mission Control usable with AeroSpace's hidden windows.
       "com.apple.dock".expose-group-apps = true;
     };
-    omniwm = {
-      # OmniWM requires "Displays have separate Spaces"; takes effect after logout.
-      "com.apple.spaces".spans-displays = false;
-      # OmniWM owns workspace order; don't let macOS reshuffle native Spaces.
-      "com.apple.dock".mru-spaces = false;
-    };
   };
 in
 {
   imports = [
     ./aerospace.nix
-    (import ./omniwm.nix { inherit inputs; })
   ];
 
   options.profiles.windowManager = {
@@ -39,7 +31,6 @@ in
       type = lib.types.nullOr (
         lib.types.enum [
           "aerospace"
-          "omniwm"
         ]
       );
       default = null;
