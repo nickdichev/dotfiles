@@ -341,6 +341,22 @@
         "type": "github"
       }
     },
+    "janestreet-agent-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796051445,
+        "narHash": "sha256-Pqx/s/QdyNF63jaYKomoSoYDZM/Sdl5+7g05GesJRSw=",
+        "owner": "janestreet",
+        "repo": "agent_skills",
+        "rev": "45a7e47ad18b692e0df94df5619bc38b482f3d51",
+        "type": "github"
+      },
+      "original": {
+        "owner": "janestreet",
+        "repo": "agent_skills",
+        "type": "github"
+      }
+    },
     "llm-agents": {
       "inputs": {
         "bun2nix": "bun2nix",
@@ -640,6 +656,7 @@
         "devenv": "devenv",
         "herdr": "herdr",
         "hermes-agent": "hermes-agent",
+        "janestreet-agent-skills": "janestreet-agent-skills",
         "llm-agents": "llm-agents",
         "nixpkgs": "nixpkgs_4",
         "nixpkgs-unstable": "nixpkgs-unstable",

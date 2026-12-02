@@ -28,6 +28,8 @@ let
     ${herdr}/bin/herdr --skill > "$out/SKILL.md"
   '';
 
+  socraticTutorSkill = "${inputs.janestreet-agent-skills}/socratic-tutor";
+
   mcpServers = import ../lib/mcp-servers.nix {
     inherit kagiApiKeyFile pkgs;
   };
@@ -70,6 +72,7 @@ in
         creating-skills = ../config/claude/skills/creating-skills;
         herdr-orchestrator = ../config/claude/skills/herdr-orchestrator;
         playwright-cli = ../config/claude/skills/playwright-cli;
+        socratic-tutor = socraticTutorSkill;
         watch-ci = ../config/skills/watch-ci;
         working-with-nixbot = ../config/skills/working-with-nixbot;
       };
@@ -170,6 +173,11 @@ in
       # while evaluating. home.file only needs the path when it builds.
       "${config.programs.claude-code.configDir}/skills/herdr" = {
         source = herdrSkill;
+        recursive = true;
+      };
+
+      ".agents/skills/socratic-tutor" = {
+        source = socraticTutorSkill;
         recursive = true;
       };
 
