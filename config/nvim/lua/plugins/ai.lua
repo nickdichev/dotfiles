@@ -65,7 +65,7 @@ return {
 					get_filepaths = function(params)
 						local cwd = params.cwd ---@type string
 						local selected_filepaths = params.selected_filepaths ---@type string[]
-						local cmd = string.format("rg --files --hidden -g !.git -g !.devenv")
+						local cmd = string.format("rg --files --hidden -g !.git")
 						local output = vim.fn.system(cmd)
 						local filepaths = vim.split(output, "\n", { trimempty = true })
 						return vim.iter(filepaths)
