@@ -9,7 +9,6 @@ let
   cfg = config.profiles.shell;
   pkgs-unstable = import inputs.nixpkgs-unstable { inherit (pkgs) system; };
   wt = pkgs-unstable.worktrunk;
-  devenv = inputs.devenv.packages.${pkgs.system}.default;
 in
 {
   options.profiles.shell.enable = lib.mkEnableOption "Zsh shell with starship, atuin, and plugins";
@@ -97,7 +96,6 @@ in
 
         # cli tool shell integration
         eval "$(${wt}/bin/wt config shell init zsh)"
-        eval "$(${devenv}/bin/devenv hook zsh)"
 
 
         # SSH agent setup (silent) - skip Tailscale SSH to avoid duplicate agents

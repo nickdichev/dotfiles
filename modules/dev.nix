@@ -18,7 +18,6 @@ in
       pkgs.arduino-cli
       pkgs.just
       pkgs-unstable.niks3
-      inputs.devenv.packages.${pkgs.system}.devenv
     ];
 
     # Supply libpq's default trust store for verified PostgreSQL connections.

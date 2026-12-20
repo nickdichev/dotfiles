@@ -9,7 +9,6 @@
       url = "github:Ducksss/codex-profiles/v1.4.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    devenv.url = "github:cachix/devenv/v2.4.0";
 
     herdr = {
       # Keep consumers such as the clan on the same stable client/server protocol.

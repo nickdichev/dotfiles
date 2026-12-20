@@ -9,6 +9,5 @@ return {
     "nixos.toml",
     "default.nix",
     "shell.nix",
-    "devenv.nix"
   },
 }
