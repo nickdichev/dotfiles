@@ -19,7 +19,7 @@ let
   #
   # launchd fires this hourly. It works every six hours, and on any tick where
   # the disk is under pressure, when it also drops the idle window to zero.
-  pressureGib = 20;
+  pressureGib = 50;
   portalMaintenance = pkgs.writeShellApplication {
     name = "portal-maintenance";
     text = ''
@@ -40,6 +40,21 @@ let
         exit 0
       fi
       echo "== $(date -u +%FT%TZ) free ''${free} GiB; idle window ''${days}d"
+
+      # Claude Code session scratchpads (copied source trees, build output)
+      # are never cleaned by Claude or macOS. Drop a session's scratchpad once
+      # nothing under it has changed for a day (six hours under pressure).
+      claude_scratch="/private/tmp/claude-$(id -u)/s"
+      idle_min=$(( days == 0 ? 360 : 1440 ))
+      echo "== $(date -u +%FT%TZ) claude scratchpads idle > $idle_min min"
+      if [ -d "$claude_scratch" ]; then
+        for session in "$claude_scratch"/*/; do
+          [ -d "$session" ] || continue
+          [ -n "$(find "$session" -mmin "-$idle_min" -print -quit 2>/dev/null)" ] && continue
+          echo "removing $session ($(du -sh "$session" 2>/dev/null | cut -f1))"
+          rm -rf "$session" || status=$?
+        done
+      fi
 
       echo "== $(date -u +%FT%TZ) portal-dev-reap --apply"
       portal-dev-reap --repo "$repo" --apply || status=$?
