@@ -67,6 +67,8 @@ in
 
       commandsDir = ../config/claude/commands;
 
+      context = ../config/claude/CLAUDE.md;
+
       skills = {
         clean-stale-herdr = ../config/claude/skills/clean-stale-herdr;
         creating-skills = ../config/claude/skills/creating-skills;
