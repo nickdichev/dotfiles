@@ -79,6 +79,7 @@
         # Individual modules (for advanced users who want granular control)
         ai = import ./modules/ai.nix { inherit inputs; };
         applications = import ./modules/applications.nix { inherit inputs; };
+        audacity = import ./modules/audacity.nix;
         base = import ./modules/base.nix;
         dev = import ./modules/dev.nix { inherit inputs; };
         fonts = import ./modules/fonts.nix;

@@ -12,6 +12,7 @@ in
   imports = [
     (import ./ai.nix { inherit inputs; })
     (import ./applications.nix { inherit inputs; })
+    ./audacity.nix
     ./base.nix
     ./sesame.nix
     ./wrk.nix
