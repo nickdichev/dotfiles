@@ -24,6 +24,7 @@ in
     (import ./neovim.nix { inherit inputs; })
     ./onlyeq.nix
     ./orchestrator.nix
+    ./ultimate-vocal-remover.nix
     ./scripts.nix
     ./secrets.nix
     (import ./shell.nix { inherit inputs; })

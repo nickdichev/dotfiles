@@ -94,6 +94,7 @@
         secrets = import ./modules/secrets.nix;
         shell = import ./modules/shell.nix { inherit inputs; };
         ssh = import ./modules/ssh.nix;
+        ultimate-vocal-remover = import ./modules/ultimate-vocal-remover.nix;
         terminal = import ./modules/terminal.nix { inherit inputs; };
         utils = import ./modules/utils.nix { inherit inputs; };
         window-manager = ./modules/window-manager;
