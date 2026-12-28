@@ -108,7 +108,7 @@ One entry per agent-desk item you filed or joined, or tried to file while the de
     "state": "unfiled|open|sent_back|answered|expired|withdrawn|closed",
     "pending": "<unfiled only: every desk_file field, as you would file it | null>",
     "notified": false,
-    "outcome": "<what was decided and how (accepted, chosen option, own words, expired, decide yourself) | null>",
+    "outcome": "<what was decided and how: accept_recommendation, choose_option <label>, own_words, expired, close_stale (nothing to do), decide_yourself (+ what you decided and why) | null>",
     "beads_commented": false
   }
 ]

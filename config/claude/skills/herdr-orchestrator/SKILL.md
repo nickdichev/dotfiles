@@ -187,7 +187,15 @@ Escalate through agent-desk, following the `agent-desk` skill. Never use AskUser
 3. **Record** it under `escalations` in the ledger ([schema](references/ledger.md#escalations)), and list it under **Needs you** in the CTO summary.
 4. **Keep running** every task the decision doesn't block. Don't start work that depends on it. End your turn; the watcher keeps running, and you check the item on every wake ([When you wake](#4-when-you-wake)).
 5. **Wait** with `desk_wait` only when nothing else is useful (every remaining task is blocked on open items): at most about ten 60 s calls in a row, then end your turn. If the item has a deadline and nothing else will wake you before it, schedule one `CronCreate` wake-up shortly after the deadline. `bgr wait desk:item/<id>` will replace `desk_wait` once Battleground supports desk items.
-6. **Act** on the outcome as the `agent-desk` skill describes: the recommendation (accepted or expired), the chosen option, the user's own words, a `desk_reply` to a sent-back question (then keep waiting), or your own decision for an item closed as "decide this yourself". Pass the outcome to any worker that asked, record it under `decisions` and update the item's `escalations` entry.
+6. **Act** on the outcome as the `agent-desk` skill describes. By the form the user answered with:
+   - `accept_recommendation` (or the item `expired`): the recommended option.
+   - `choose_option`: the chosen option.
+   - `own_words`: what the user wrote, within the run's scope.
+   - `send_back`: a `desk_reply` to their question, then keep waiting.
+   - `close_stale` (state `closed`, form `stale`): the question no longer applies. Stop: decide nothing and change no plan for it; record `outcome: "closed stale"`. If a blocked task still needs a decision because something changed, file a new item saying what changed.
+   - `decide_yourself` (state `closed`, form `decide_yourself`): decide it yourself, and record the choice and your reasons under `decisions`, noting the user left it to you.
+
+   Pass the outcome to any worker that asked, record it under `decisions` and update the item's `escalations` entry.
 7. **Beads**: if the item links a Beads issue, comment the outcome on it (`bd comments add <id> "desk:item/<id>: <outcome>"`); agent-desk never writes to Beads.
 
 ### Desk unreachable

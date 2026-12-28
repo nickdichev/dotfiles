@@ -58,14 +58,15 @@ When the decision blocks everything left, wait with `desk_wait` (`seen_state` = 
 
 ## 5. Act on the outcome
 
-`desk_get` / `desk_wait` return the item with its `state` and `answer` (`form`, `chosen_option`, `text`, `recommendation_taken`):
+`desk_get` / `desk_wait` return the item with its `state` and `answer` (`form`, `chosen_option`, `text`, `recommendation_taken`). The person answers with one of six forms: `accept_recommendation`, `choose_option`, `own_words`, `send_back`, `close_stale`, `decide_yourself`. What you see and do:
 
 - `answered`, form `accept_recommendation`: do the recommended option.
 - `answered`, form `choose_option`: do `chosen_option`.
 - `answered`, form `own_words`: do what `text` says, within your brief's scope.
-- `sent_back`: the person asked you something (in `messages`). Answer it with `desk_reply`; the item returns to their queue. Wait again.
+- `sent_back` (the person used `send_back`): they asked you something (in `messages`). Answer it with `desk_reply`; the item returns to their queue. Wait again.
 - `expired`: the deadline passed; the recommendation applies. Do it.
-- `closed` (`stale` or `decide_yourself`): decide yourself, and record that the person left it to you.
+- `closed`, form `stale` (the person used `close_stale`): the question no longer applies. Stop: take no option and decide nothing; record that it was closed as stale (with `text`, if any). If the work it blocked still needs a decision because something changed, file a new item that says what changed.
+- `closed`, form `decide_yourself`: the person left it to you. Decide, act, and record what you decided and why (and that it was left to you) where you record your work.
 - `withdrawn`: you or another asker withdrew it.
 
 If the situation changes so the decision is no longer needed, `desk_withdraw` it.
