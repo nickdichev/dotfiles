@@ -26,7 +26,7 @@ When you finish, get stuck, or need a decision:
    <the template from report-template.md>
 2. Then run `herdr agent prompt orch-<slug> "[<slug>-<task>] <DONE|BLOCKED|QUESTION>: <one-line summary>"`, and stop and wait.
 If you have pushed and only CI or a review is left, write the report with status WAITING_CI or WAITING_REVIEW and `head` set, skip step 2, and stop. Don't use BLOCKED for a wait, and don't poll CI.
-Don't ask the user directly: no AskUserQuestion, no question files, no `herdr notification`, and don't file agent-desk items yourself. For a decision you can't make, report QUESTION with the options, your recommendation and why, and what it blocks; the orchestrator decides or escalates it through agent-desk and sends you the answer. Never call `desk_answer`. Never merge or deploy.
+Don't ask the user directly: no AskUserQuestion, no question files, no `herdr notification`, and don't file agent-desk items yourself. For a decision you can't make, report QUESTION with the options, your recommendation and why, and what it blocks; the orchestrator decides or escalates it through agent-desk and sends you the answer. Never call `desk_answer`. Never print `BG_DESK_TOKEN` or the environment (`env`, `printenv`, `set -x`). Never merge or deploy.
 ```
 
 ## Review brief

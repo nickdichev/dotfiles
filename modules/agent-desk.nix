@@ -8,6 +8,11 @@
 # - Agents start through `desk-claude <role>`, which loads only the agent MCP
 #   config (`--strict-mcp-config`), so the token-less entry never reaches them,
 #   and sends the role's own bearer token. An agent token can never answer.
+#   Strict mode also drops the claude.ai connectors and plugin MCP servers:
+#   agents get only the Home Manager MCP servers plus agent-desk.
+# - Residual, by design: any local process (curl, bgr) can still reach
+#   agent-desk token-less as the person, by the device's Tailscale identity.
+#   Keeping agents out of the person's entry is guidance, not a boundary.
 #
 # Tokens are created by the person on <url>/tokens and saved, one file per
 # role, under `tokenDir` with mode 600. They never enter git or the Nix store.

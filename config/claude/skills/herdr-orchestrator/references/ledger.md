@@ -117,7 +117,7 @@ One entry per agent-desk item you filed or joined, or tried to file while the de
 - `state` is the last state you saw; pass it as `seen_state` to `desk_wait`. `unfiled` is the ledger's own state for an item the desk never received; never pass it to `desk_wait`.
 - `pending` holds the full R1 content (title, question, options with the recommendation and why, why, links, blocks, keeps running, urgency, origin, `blocks_orchestrator`, deadline, `dedupe_key`), so a retry after a restart can file it unchanged. No secrets, as for a filed item. A deadline in `pending` takes effect only once filed: never apply the recommendation by default to an unfiled entry.
 - `notified` is true once the single desk-unreachable `herdr notification` went out for this entry; never send another.
-- Close the loop only when `outcome` is acted on, recorded under `decisions`, and `beads_commented` is true (or `bead` is null).
+- Close the loop only when `outcome` is acted on, recorded under `decisions`, and `beads_commented` is true (or `bead` is null). A `withdrawn` item you only joined closes with `outcome: "withdrawn by its filer"`.
 
 ## Handoff
 

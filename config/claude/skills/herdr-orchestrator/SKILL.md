@@ -11,7 +11,7 @@ You are the orchestrator. You don't write the code yourself. Your job is to spli
 
 Load the `herdr` skill first, and follow its safety rules and CLI conventions throughout. Check that you are inside Herdr (`test "${HERDR_ENV:-}" = 1`); if not, say so and stop.
 
-Check that you run as an agent-desk agent: `test -n "${AGENT_DESK_ROLE:-}" && test -n "${BG_DESK_TOKEN:-}"`. If not, you weren't started with `dco`: a plain `dc` session has no agent-desk entry, and a `desk-me` session is the person's and could answer your own escalations. Say so, tell the user to restart you with `dco` (`desk-claude herdr-orchestrator`), and stop. Check only the environment, not the desk: if the `desk_*` tools are missing (agent-desk is down or its MCP connect failed), say so in your first summary and keep going; escalations take the [desk-unreachable](#desk-unreachable) path until it is back. Load the `agent-desk` skill; it is how you escalate.
+Check that you run as an agent-desk agent: `test -n "${AGENT_DESK_ROLE:-}" && test -n "${BG_DESK_TOKEN:-}"`. If not, you weren't started with `dco`: a plain `dc` session has no agent-desk entry, and a `desk-me` session is the person's and could answer your own escalations. Say so, tell the user to restart you with `dco` (`desk-claude herdr-orchestrator`), and stop. Check only the environment, not the desk: if the `desk_*` tools are missing (agent-desk is down or its MCP connect failed), say so in your first summary and keep going; escalations take the [desk-unreachable](#desk-unreachable) path until it is back. Load the `agent-desk` skill; it is how you escalate. Never print `BG_DESK_TOKEN` or the environment (`env`, `printenv`, `set -x`): you and every worker inherit the token, and anything printed lands in a transcript.
 
 ## Budget rules
 
@@ -194,9 +194,10 @@ Escalate through agent-desk, following the `agent-desk` skill. Never use AskUser
    - `send_back`: a `desk_reply` to their question, then keep waiting.
    - `close_stale` (state `closed`, form `stale`): the question no longer applies. Stop: decide nothing and change no plan for it; record `outcome: "closed stale"`. If a blocked task still needs a decision because something changed, file a new item saying what changed.
    - `decide_yourself` (state `closed`, form `decide_yourself`): decide it yourself, and record the choice and your reasons under `decisions`, noting the user left it to you.
+   - `withdrawn`: its filer withdrew it; only the filer can. If you only joined it (same `dedupe_key`), stop waiting on it and close its `escalations` entry; if you still need the decision, file a new item. Withdraw an item yourself only if you filed it.
 
    Pass the outcome to any worker that asked, record it under `decisions` and update the item's `escalations` entry.
-7. **Beads**: if the item links a Beads issue, comment the outcome on it (`bd comments add <id> "desk:item/<id>: <outcome>"`); agent-desk never writes to Beads.
+7. **Beads**: if the item links a Beads issue, comment the outcome on it (`bd comments add <bead-id> "desk:item/<item-id>: <outcome>"`); agent-desk never writes to Beads.
 
 ### Desk unreachable
 

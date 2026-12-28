@@ -10,6 +10,11 @@
 # The token-less entry is in no shared Claude config (fail closed): only
 # `desk-me`, the person's own launcher, loads it. A plain `claude` or `dc`
 # session has no agent-desk entry at all.
+#
+# Residual, by design: agent-desk knows the person by the device's Tailscale
+# identity, so any local process (curl, bgr) can still reach it token-less as
+# the person. Keeping agents out of the person's entry is guidance against a
+# misbehaving local agent, not an enforced boundary.
 { lib, pkgs }:
 let
   tokenVar = "BG_DESK_TOKEN";
