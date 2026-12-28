@@ -11,13 +11,13 @@ tests:
 - <command>: pass | fail | not run (<one-line detail>)
 typecheck: <scope>: clean | <N> errors on head vs <M> on base (<base sha12>), none new | new: <file:line, …> | not run (<why>)
 open_questions:
-- <question, with the options and your recommendation> | none
+- <question; options; your recommendation and why; what it blocks> | none
 files_touched: <count>
 ```
 
 - **DONE**: the acceptance criteria hold, and the tests listed passed.
 - **BLOCKED**: you can't continue. Say what you tried and what you need. Never use it for a wait.
-- **QUESTION**: you need a decision. Put it under `open_questions`.
+- **QUESTION**: you need a decision. Put it under `open_questions` with what the orchestrator needs to decide it or file it on agent-desk: the options, your recommendation and why, what it blocks and what you can keep doing. No secrets. Never ask the user directly.
 - **WAITING_CI**: your work on `head` is pushed and only CI is left. Don't notify the orchestrator and don't poll CI: stop. The watcher wakes the orchestrator when CI finishes on that head, and it tells you if CI failed.
 - **WAITING_REVIEW**: your work on `head` is pushed and you are waiting for a review (Olive or a review worker). Same rules as `WAITING_CI`.
 

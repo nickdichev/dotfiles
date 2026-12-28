@@ -91,6 +91,30 @@ One entry per implementation PR, keyed by URL. It records where the PR stands in
 - `olive.items` keeps every blocking item from every head. When a fix round's head clears an item from Olive's list, set it `fixed` with the commit. The ready report lists them all.
 - A PR is ready only as SKILL.md's ready report says; `pr_gates` is where you check it.
 
+## Escalations
+
+One entry per agent-desk item you filed or joined (SKILL.md [Escalation](../SKILL.md#escalation)). On every wake, `desk_get` the ones still `open` or `sent_back`.
+
+```json
+"escalations": [
+  {
+    "item": "desk:item/<id>",
+    "title": "<item title>",
+    "filed_at": "<ISO timestamp>",
+    "urgency": "low|normal|urgent",
+    "deadline": "<ISO timestamp | null>",
+    "blocks": ["<task or worker this decision blocks>"],
+    "bead": "<linked Beads issue | null>",
+    "state": "open|sent_back|answered|expired|withdrawn|closed",
+    "outcome": "<what was decided and how (accepted, chosen option, own words, expired, decide yourself) | null>",
+    "beads_commented": false
+  }
+]
+```
+
+- `state` is the last state you saw; pass it as `seen_state` to `desk_wait`.
+- Close the loop only when `outcome` is acted on, recorded under `decisions`, and `beads_commented` is true (or `bead` is null).
+
 ## Handoff
 
 Write this before every rotation. It is all that survives the restart besides the ledger itself and the plan.

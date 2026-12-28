@@ -77,6 +77,7 @@
         };
 
         # Individual modules (for advanced users who want granular control)
+        agent-desk = import ./modules/agent-desk.nix;
         ai = import ./modules/ai.nix { inherit inputs; };
         applications = import ./modules/applications.nix { inherit inputs; };
         audacity = import ./modules/audacity.nix;
@@ -138,6 +139,7 @@
           inherit pkgs;
           herdr-orch = self.packages.${pkgs.system}.herdr-orch;
         }
+        // import ./tests/agent-desk.nix { inherit pkgs; }
       );
 
       formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);

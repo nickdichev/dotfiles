@@ -11,6 +11,7 @@ in
 {
   imports = [
     (import ./ai.nix { inherit inputs; })
+    ./agent-desk.nix
     (import ./applications.nix { inherit inputs; })
     ./audacity.nix
     ./base.nix
