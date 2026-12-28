@@ -1,7 +1,10 @@
 # agent-desk: the decision queue agents escalate to (cms-ul7n8).
 #
-# - The person's own Claude session gets a token-less `agent-desk` MCP entry:
-#   it reaches the service by Tailscale login, as the person, and may answer.
+# - The person gets the token-less `agent-desk` MCP entry only by starting
+#   their own session with `desk-me`: it reaches the service by Tailscale
+#   login, as the person, and may answer. The entry is not in
+#   programs.claude-code.mcpServers, so plain `claude`/`dc`/`dcc`/`dcr`
+#   sessions, and any worker started with them, have no agent-desk entry.
 # - Agents start through `desk-claude <role>`, which loads only the agent MCP
 #   config (`--strict-mcp-config`), so the token-less entry never reaches them,
 #   and sends the role's own bearer token. An agent token can never answer.
@@ -36,6 +39,11 @@ let
       queueOwner
       ;
   };
+
+  desk-me = deskLib.mkDeskMe {
+    claude = lib.getExe config.programs.claude-code.finalPackage;
+    mcpConfig = deskLib.personMcpConfig cfg.url;
+  };
 in
 {
   options.profiles.ai.agentDesk = {
@@ -43,7 +51,7 @@ in
       type = types.bool;
       default = config.profiles.ai.enable;
       defaultText = lib.literalExpression "config.profiles.ai.enable";
-      description = "Wire Claude Code to agent-desk: the person's token-less MCP entry, desk-claude and the agent-desk skill.";
+      description = "Wire Claude Code to agent-desk: desk-me (the person's session with the token-less MCP entry), desk-claude and the agent-desk skill.";
     };
 
     url = mkOption {
@@ -82,6 +90,14 @@ in
       defaultText = lib.literalMD "the generated `desk-claude` wrapper";
       description = "The desk-claude wrapper.";
     };
+
+    personPackage = mkOption {
+      type = types.package;
+      readOnly = true;
+      default = desk-me;
+      defaultText = lib.literalMD "the generated `desk-me` wrapper";
+      description = "The desk-me wrapper: the person's own Claude session with the token-less agent-desk entry.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -94,13 +110,23 @@ in
         assertion = config.programs.claude-code.finalPackage != null;
         message = "profiles.ai.agentDesk needs programs.claude-code.package.";
       }
+      {
+        # Every claude process loads these, agents included; the person's
+        # token-less entry belongs only in desk-me.
+        assertion = !(config.programs.claude-code.mcpServers ? agent-desk);
+        message = "programs.claude-code.mcpServers must not have an agent-desk entry: every Claude session, agents included, would reach agent-desk as the person. Use desk-me.";
+      }
     ];
 
-    programs.claude-code.mcpServers.agent-desk = deskLib.personServer cfg.url;
-
+    # Fail closed: no agent-desk entry in programs.claude-code.mcpServers,
+    # which every claude process loads. The person's entry comes only from
+    # desk-me.
     programs.claude-code.skills.agent-desk = ../config/claude/skills/agent-desk;
 
-    home.packages = [ desk-claude ];
+    home.packages = [
+      desk-claude
+      desk-me
+    ];
 
     # Start an orchestrator as an agent: `dco` then `/herdr-orchestrator <epic>`.
     programs.zsh.shellAliases = lib.mkIf (lib.elem "herdr-orchestrator" cfg.roles) {

@@ -6,6 +6,10 @@
 # Nix store: the MCP config below names `${BG_DESK_TOKEN}`, which Claude Code
 # expands at start, and `desk-claude` exports it from a token file that only
 # the user can read.
+#
+# The token-less entry is in no shared Claude config (fail closed): only
+# `desk-me`, the person's own launcher, loads it. A plain `claude` or `dc`
+# session has no agent-desk entry at all.
 { lib, pkgs }:
 let
   tokenVar = "BG_DESK_TOKEN";
@@ -25,6 +29,15 @@ rec {
     type = "http";
     url = "${url}/mcp";
   };
+
+  # The `--mcp-config` file for `desk-me`: only the token-less entry. It is
+  # loaded without `--strict-mcp-config`, so the person's other MCP servers
+  # and claude.ai connectors stay.
+  personMcpConfig =
+    url:
+    (pkgs.formats.json { }).generate "agent-desk-person-mcp.json" {
+      mcpServers.agent-desk = personServer url;
+    };
 
   # The `--mcp-config` file for agents: every enabled server the person's
   # session has, with agent-desk swapped for the token-carrying entry.
@@ -106,6 +119,24 @@ rec {
 
         exec ${claude} --dangerously-skip-permissions \
           --strict-mcp-config --mcp-config ${mcpConfig} "$@"
+      '';
+    };
+
+  # `desk-me [claude args]`: the person's own Claude session plus the
+  # token-less agent-desk entry; the only way to get that entry. Permissions
+  # are not skipped, so `desk_answer` asks before it answers (pass
+  # --dangerously-skip-permissions yourself to change that). It refuses to
+  # start inside an agent session (one started by desk-claude).
+  mkDeskMe =
+    { claude, mcpConfig }:
+    pkgs.writeShellApplication {
+      name = "desk-me";
+      text = ''
+        if [ -n "''${${tokenVar}:-}" ] || [ -n "''${AGENT_DESK_ROLE:-}" ]; then
+          echo "desk-me: this shell belongs to an agent started by desk-claude; desk-me is for the person only." >&2
+          exit 1
+        fi
+        exec ${claude} --mcp-config ${mcpConfig} "$@"
       '';
     };
 }

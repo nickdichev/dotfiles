@@ -1,7 +1,8 @@
 # Checks for lib/agent-desk.nix, run by `nix flake check`: desk-claude refuses
 # a missing, empty or loosely permissioned token, and otherwise starts Claude
 # with only the agent MCP config and the token in its environment. The MCP
-# config must name the token variable, never a token value.
+# config must name the token variable, never a token value. desk-me adds only
+# the token-less entry, without --strict-mcp-config, and refuses in an agent.
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -37,6 +38,13 @@ let
     ];
     tokenDir = "/nonexistent/agent-desk/tokens";
     queueOwner = "owner@example.com";
+  };
+
+  personMcpConfig = deskLib.personMcpConfig url;
+
+  deskMe = deskLib.mkDeskMe {
+    claude = fakeClaude;
+    mcpConfig = personMcpConfig;
   };
 in
 {
@@ -88,6 +96,23 @@ in
         [ "$(jq -r '.mcpServers | keys | join(",")' "$cfg")" = "agent-desk,nixos" ] \
           || fail "servers: $(jq -c .mcpServers "$cfg")"
         if grep -q tok-123 "$cfg"; then fail "token value in the MCP config"; fi
+
+        # desk-me: the person's session, with only the token-less entry added
+        # and the person's other MCP servers kept (no strict).
+        rm -f "$OUT_DIR/args"
+        if BG_DESK_TOKEN=tok-123 ${deskMe}/bin/desk-me 2> err; then fail "desk-me ran with an agent token"; fi
+        grep -q "for the person only" err || fail "desk-me refusal: $(cat err)"
+        if AGENT_DESK_ROLE=herdr-orchestrator ${deskMe}/bin/desk-me 2> err; then fail "desk-me ran in an agent role"; fi
+        [ ! -e "$OUT_DIR/args" ] || fail "claude ran despite a desk-me refusal"
+        (unset BG_DESK_TOKEN AGENT_DESK_ROLE; ${deskMe}/bin/desk-me --continue)
+        printf '%s\n' --mcp-config ${personMcpConfig} --continue > want-me-args
+        diff want-me-args "$OUT_DIR/args" || fail "desk-me arguments"
+        pcfg=${personMcpConfig}
+        [ "$(jq -r '.mcpServers | keys | join(",")' "$pcfg")" = "agent-desk" ] \
+          || fail "person servers: $(jq -c .mcpServers "$pcfg")"
+        [ "$(jq -r '.mcpServers["agent-desk"].url' "$pcfg")" = "${url}/mcp" ] || fail "person url"
+        [ "$(jq -r '.mcpServers["agent-desk"] | has("headers")' "$pcfg")" = false ] \
+          || fail "person entry must carry no token"
 
         touch $out
       '';
