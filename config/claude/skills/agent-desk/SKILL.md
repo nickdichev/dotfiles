@@ -17,7 +17,7 @@ Who gets which entry:
 
 Only for a decision you can't make responsibly yourself: architecture or technology the plan doesn't settle, a false plan assumption that changes scope or cost, critical risk (data loss, security, production, anything irreversible or outward-facing), or contradictory requirements and business trade-offs. Decide routine engineering choices yourself and record them where your work is recorded.
 
-Never use AskUserQuestion, a `*-question.md` file, a "Decisions for Nick" status section or a `herdr notification` to ask for a decision. The desk replaces them.
+Never use AskUserQuestion, a `*-question.md` file, a "Decisions for Nick" status section or a `herdr notification` to ask for a decision. The desk replaces them. The one exception is the single notification of [If the desk is unreachable](#if-the-desk-is-unreachable).
 
 ## 1. Search first
 
@@ -71,6 +71,19 @@ When the decision blocks everything left, wait with `desk_wait` (`seen_state` = 
 If the situation changes so the decision is no longer needed, `desk_withdraw` it.
 
 Then, if the item links a Beads issue, comment the outcome there (`bd comments add <id> "desk:item/<id>: <outcome, one line>"`). The service never writes to Beads.
+
+## If the desk is unreachable
+
+A missing `desk_*` tool at start is not a reason to stop: keep working, and only decisions that need the desk take this path. If `desk_search` or `desk_file` fails (missing tools, an error, a timeout), never fall back to AskUserQuestion or a question file:
+
+1. Record the decision as unfiled where you record your work, with every field you would have filed, so it can be filed later unchanged. A deadline has no effect until the item is filed: never apply your recommendation by default to an unfiled decision.
+2. Put it under "Needs you" in your next summary (title, question, options with your recommendation, what it blocks), and send one `herdr notification` for it (the only time a decision goes through a notification; never a second one for the same decision).
+3. Keep doing the work it doesn't block.
+4. Retry `desk_search` and `desk_file` on later wakes. Once filed, continue from [3. Keep working](#3-keep-working).
+
+A worker under an orchestrator never files and never notifies: it reports `QUESTION`, and the orchestrator follows this path.
+
+If `desk_get` or `desk_wait` fails on an item you filed, keep your last known state and check again later.
 
 ## Rules
 

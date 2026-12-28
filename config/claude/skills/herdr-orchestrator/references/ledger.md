@@ -93,26 +93,30 @@ One entry per implementation PR, keyed by URL. It records where the PR stands in
 
 ## Escalations
 
-One entry per agent-desk item you filed or joined (SKILL.md [Escalation](../SKILL.md#escalation)). On every wake, `desk_get` the ones still `open` or `sent_back`.
+One entry per agent-desk item you filed or joined, or tried to file while the desk was unreachable (SKILL.md [Escalation](../SKILL.md#escalation)). On every wake, `desk_get` the ones still `open` or `sent_back`, and retry filing the `unfiled` ones.
 
 ```json
 "escalations": [
   {
-    "item": "desk:item/<id>",
+    "item": "desk:item/<id> | null (unfiled)",
     "title": "<item title>",
-    "filed_at": "<ISO timestamp>",
+    "filed_at": "<ISO timestamp | null>",
     "urgency": "low|normal|urgent",
     "deadline": "<ISO timestamp | null>",
     "blocks": ["<task or worker this decision blocks>"],
     "bead": "<linked Beads issue | null>",
-    "state": "open|sent_back|answered|expired|withdrawn|closed",
+    "state": "unfiled|open|sent_back|answered|expired|withdrawn|closed",
+    "pending": "<unfiled only: every desk_file field, as you would file it | null>",
+    "notified": false,
     "outcome": "<what was decided and how (accepted, chosen option, own words, expired, decide yourself) | null>",
     "beads_commented": false
   }
 ]
 ```
 
-- `state` is the last state you saw; pass it as `seen_state` to `desk_wait`.
+- `state` is the last state you saw; pass it as `seen_state` to `desk_wait`. `unfiled` is the ledger's own state for an item the desk never received; never pass it to `desk_wait`.
+- `pending` holds the full R1 content (title, question, options with the recommendation and why, why, links, blocks, keeps running, urgency, origin, `blocks_orchestrator`, deadline, `dedupe_key`), so a retry after a restart can file it unchanged. No secrets, as for a filed item. A deadline in `pending` takes effect only once filed: never apply the recommendation by default to an unfiled entry.
+- `notified` is true once the single desk-unreachable `herdr notification` went out for this entry; never send another.
 - Close the loop only when `outcome` is acted on, recorded under `decisions`, and `beads_commented` is true (or `bead` is null).
 
 ## Handoff
