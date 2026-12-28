@@ -11,7 +11,7 @@ You are the orchestrator. You don't write the code yourself. Your job is to spli
 
 Load the `herdr` skill first, and follow its safety rules and CLI conventions throughout. Check that you are inside Herdr (`test "${HERDR_ENV:-}" = 1`); if not, say so and stop.
 
-Check that you run as an agent-desk agent: `test -n "${AGENT_DESK_ROLE:-}" && test -n "${BG_DESK_TOKEN:-}"`. If not, you weren't started with `dco`: a plain `dc` session has no agent-desk entry, and a `desk-me` session is the person's and could answer your own escalations. Say so, tell the user to restart you with `dco` (`desk-claude herdr-orchestrator`), and stop. Check only the environment, not the desk: if the `desk_*` tools are missing (agent-desk is down or its MCP connect failed), say so in your first summary and keep going; escalations take the [desk-unreachable](#desk-unreachable) path until it is back. Load the `agent-desk` skill; it is how you escalate. Never print `BG_DESK_TOKEN` or the environment (`env`, `printenv`, `set -x`): you and every worker inherit the token, and anything printed lands in a transcript.
+Every Claude session has the `agent-desk` MCP entry and reaches the desk as an agent of `${AGENT_DESK_ROLE:-herdr-orchestrator}`; you file, wait and reply, and the person answers only on the desk web page. Load the `agent-desk` skill; it is how you escalate. Don't stop when the desk is missing: if the `desk_*` tools are missing or fail (agent-desk is down, or the role's token file is missing or readable by others), say so in your first summary and keep going; escalations take the [desk-unreachable](#desk-unreachable) path until it is back. Never print, copy or read out a token file (`~/.config/agent-desk/tokens/*`); anything printed lands in a transcript.
 
 ## Budget rules
 
@@ -70,10 +70,10 @@ Layout:
 - Use extra panes within a tab, via `herdr pane split <pane> --direction right|down --cwd <dir> --no-focus`, for closely related work such as a reviewer next to an implementer. Don't go beyond about three panes per tab.
 - Never run more than `orchestrator.max_workers` workers at once.
 
-Start each worker on its tier's model and effort with `desk-claude` (Claude with permissions skipped, as an agent-desk agent of your role) inside the new shell. Workers share your role's token. Every worker you start or restart (implementers, reviewers, fix workers, replacements in the same pane) starts this way; never with plain `dc`, `dcc`, `dcr` or `claude` (no agent-desk entry, so it can't escalate) or `desk-me` (the person's launcher, which can answer):
+Start each worker on its tier's model and effort with `dc` (Claude with permissions skipped) inside the new shell. Every worker you start or restart (implementers, reviewers, fix workers, replacements in the same pane) starts this way. Workers get the same `agent-desk` entry and share your role's token; if `AGENT_DESK_ROLE` is set in your own environment (a non-default role), prefix the command with `AGENT_DESK_ROLE=<that role> ` so they use it too:
 
 ```bash
-herdr pane run <pane_id> "desk-claude $AGENT_DESK_ROLE --model <tier.model> --effort <tier.effort>"
+herdr pane run <pane_id> "dc --model <tier.model> --effort <tier.effort>"
 ```
 
 Wait until Herdr recognises Claude in that pane: poll `herdr agent get <pane_id>` every couple of seconds until it shows `idle`, giving up after about 60 seconds. Then name it and hand over the task:
@@ -101,7 +101,7 @@ Then act on each event. [references/watcher-events.md](references/watcher-events
 
 - **Worker DONE**: read the report file. Verify the claim cheaply (see [Budget rules](#budget-rules)). The report's `head` must be the PR's `headRefOid`. If `typecheck` lists remaining errors without the head-versus-base count ("N on head vs M on base, none new"), the claim doesn't hold. If it holds, run `herdr-orch record-usage --ledger <ledger> --worker <name>`, mark the worker done, and start whatever it has unblocked. A finished implementation PR enters the [PR gates](#5-pr-gates). If the claim doesn't hold, send the worker a specific follow-up.
 - **Worker BLOCKED / QUESTION**: answer from the report whenever the plan, the codebase, or sound engineering judgement settles it, and log the choice under `decisions`. Escalate only CTO-level issues, through the [Escalation](#escalation) steps; the worker's report carries the options and its recommendation.
-- **Watcher escalations** (`IDLE_NO_REPORT`, `STALLED`, `BLOCKED`, `GONE`, `UNKNOWN`, classifier `unsure`, a `WAITING_*` over its limit): now you may read the pane, within the line cap. Unstick the worker, re-brief it, or replace it with a fresh `desk-claude $AGENT_DESK_ROLE` in the same pane.
+- **Watcher escalations** (`IDLE_NO_REPORT`, `STALLED`, `BLOCKED`, `GONE`, `UNKNOWN`, classifier `unsure`, a `WAITING_*` over its limit): now you may read the pane, within the line cap. Unstick the worker, re-brief it, or replace it with a fresh `dc` in the same pane (started as above).
 - **PR events** carry `head=<sha>`. The watcher drops events for a head that is no longer the PR's head; if one still reaches you and its head isn't the current `headRefOid`, ignore it. `checks=fail` → tell the worker to fix CI (it reads the logs, not you); `merge=CONFLICTING` → tell it to rebase; `checks=pass` → a worker waiting with `WAITING_CI` on that head is done for this step; move the PR on through the [PR gates](#5-pr-gates).
 - **`OLIVE <url> head=… blocking=N`**: Olive finished on the PR's current head. Run the [Olive gate](#olive-gate).
 - **Failures**: count failed attempts per task in the ledger. After `workers.escalate_after_failures` failures on the same task, relaunch it on `workers.escalate_to_tier` and record the change.

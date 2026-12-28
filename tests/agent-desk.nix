@@ -1,8 +1,13 @@
-# Checks for lib/agent-desk.nix, run by `nix flake check`: desk-claude refuses
-# a missing, empty or loosely permissioned token, and otherwise starts Claude
-# with only the agent MCP config and the token in its environment. The MCP
-# config must name the token variable, never a token value. desk-me adds only
-# the token-less entry, without --strict-mcp-config, and refuses in an agent.
+# Checks for the agent-desk wiring, run by `nix flake check`:
+#
+# - The headers helper prints the role's bearer header from a mode-600 token
+#   file, and refuses (non-zero, nothing on stdout, no token anywhere) when
+#   the file is missing, empty, malformed or readable by others, or the role
+#   name is bad.
+# - The Home Manager module puts the `agent-desk` entry in
+#   programs.claude-code.mcpServers with a placeholder Authorization header
+#   (so a refusing helper never leads to OAuth or a token-less request) and
+#   the helper, and keeps the other servers.
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -10,42 +15,52 @@ let
 
   url = "https://agent-desk.example.ts.net";
 
-  mcpConfig = deskLib.agentMcpConfig {
+  helper = deskLib.mkHeadersHelper {
     inherit url;
-    servers = {
-      nixos.command = "mcp-nixos";
-      off = {
-        command = "off";
-        enabled = false;
-      };
-      # The person's token-less entry, which agents must not get.
-      agent-desk = deskLib.personServer url;
-    };
-  };
-
-  # Stands in for claude: prints its arguments and the desk environment.
-  fakeClaude = pkgs.writeShellScript "fake-claude" ''
-    printf '%s\n' "$@" > "$OUT_DIR/args"
-    printf '%s\n' "$BG_DESK_TOKEN" "$AGENT_DESK_ROLE" "$AGENT_DESK_URL" "$AGENT_DESK_QUEUE_OWNER" > "$OUT_DIR/env"
-  '';
-
-  deskClaude = deskLib.mkDeskClaude {
-    claude = fakeClaude;
-    inherit mcpConfig url;
-    roles = [
-      "herdr-orchestrator"
-      "server-agent"
-    ];
     tokenDir = "/nonexistent/agent-desk/tokens";
-    queueOwner = "owner@example.com";
   };
 
-  personMcpConfig = deskLib.personMcpConfig url;
+  # The module, evaluated against stand-ins for the Home Manager options it
+  # sets (the clan build checks it against the real ones).
+  hmConfig =
+    (lib.evalModules {
+      specialArgs = {
+        inherit pkgs;
+        lib = lib.extend (_: _: { hm.dag.entryAfter = after: data: { inherit after data; }; });
+      };
+      modules = [
+        ../modules/agent-desk.nix
+        (
+          { lib, ... }:
+          let
+            any = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
+          in
+          {
+            options = {
+              profiles.ai.enable = lib.mkEnableOption "ai";
+              xdg.configHome = lib.mkOption { type = lib.types.str; };
+              home.activation = any;
+              programs.claude-code = {
+                mcpServers = any;
+                settings = any;
+                skills = any;
+              };
+            };
+            config = {
+              xdg.configHome = "/home/check/.config";
+              profiles.ai.enable = true;
+              profiles.ai.agentDesk.url = url;
+              programs.claude-code.mcpServers.nixos.command = "mcp-nixos";
+            };
+          }
+        )
+      ];
+    }).config;
 
-  deskMe = deskLib.mkDeskMe {
-    claude = fakeClaude;
-    mcpConfig = personMcpConfig;
-  };
+  ccServers = hmConfig.programs.claude-code.mcpServers;
+  entryJson = pkgs.writeText "agent-desk-entry.json" (builtins.toJSON ccServers.agent-desk);
+  serverNames = lib.concatStringsSep "," (lib.attrNames ccServers);
+  configuredHelper = hmConfig.profiles.ai.agentDesk.headersHelper;
 in
 {
   agent-desk =
@@ -53,7 +68,7 @@ in
       {
         nativeBuildInputs = [
           pkgs.jq
-          deskClaude
+          helper
         ];
       }
       ''
@@ -61,58 +76,57 @@ in
         fail() { echo "FAIL: $*" >&2; exit 1; }
         tokens=$TMPDIR/tokens
         export AGENT_DESK_TOKEN_DIR=$tokens
-        export OUT_DIR=$TMPDIR/out
-        mkdir -p "$tokens" "$OUT_DIR"
+        mkdir -p "$tokens"
+        tok=tok-123_abc.DEF~+/=
 
         refuses() {
-          local want="$1"; shift
-          if desk-claude "$@" 2> err; then fail "desk-claude $* should fail"; fi
-          grep -q "$want" err || fail "desk-claude $*: expected '$want', got: $(cat err)"
+          local want="$1"
+          if agent-desk-headers > out 2> err; then fail "helper should refuse ($want)"; fi
+          [ ! -s out ] || fail "helper printed on a refusal ($want): $(cat out)"
+          grep -q "$want" err || fail "expected '$want', got: $(cat err)"
+          if grep -qF "$tok" out err; then fail "token printed on a refusal ($want)"; fi
         }
 
-        refuses usage
-        refuses "unknown role" nobody
-        refuses "no token" herdr-orchestrator
+        # No token file, for the default role and a named one.
+        refuses "no token for role 'herdr-orchestrator'"
+        AGENT_DESK_ROLE=server-agent refuses "no token for role 'server-agent'"
+
+        # Empty and malformed files.
         printf '\n  \n' > "$tokens/herdr-orchestrator"; chmod 600 "$tokens/herdr-orchestrator"
-        refuses "is empty" herdr-orchestrator
-        echo tok-123 > "$tokens/herdr-orchestrator"; chmod 644 "$tokens/herdr-orchestrator"
-        refuses "readable by others" herdr-orchestrator
-        chmod 640 "$tokens/herdr-orchestrator"
-        refuses "readable by others" herdr-orchestrator
-        [ ! -e "$OUT_DIR/args" ] || fail "claude ran despite a refusal"
+        refuses "is empty"
+        printf '%s\n' 'tok"},"X":"1' > "$tokens/herdr-orchestrator"
+        refuses "does not hold a bearer token"
 
+        # Mode 644 or 640: refused even with a valid token.
+        printf '%s\n' "$tok" > "$tokens/herdr-orchestrator"
+        chmod 644 "$tokens/herdr-orchestrator"; refuses "readable by others"
+        chmod 640 "$tokens/herdr-orchestrator"; refuses "readable by others"
+
+        # Bad role names never reach the file system.
+        AGENT_DESK_ROLE=../herdr-orchestrator refuses "bad role name"
+        AGENT_DESK_ROLE=-x refuses "bad role name"
+
+        # Mode 600: the header, as JSON, for the default and a named role.
         chmod 600 "$tokens/herdr-orchestrator"
-        desk-claude herdr-orchestrator --model sonnet --effort medium
-        printf '%s\n' --dangerously-skip-permissions --strict-mcp-config --mcp-config ${mcpConfig} \
-          --model sonnet --effort medium > want-args
-        diff want-args "$OUT_DIR/args" || fail "claude arguments"
-        printf '%s\n' tok-123 herdr-orchestrator ${url} owner@example.com > want-env
-        diff want-env "$OUT_DIR/env" || fail "claude environment"
+        agent-desk-headers > out 2> err || fail "helper refused a good token: $(cat err)"
+        [ "$(jq -r .Authorization out)" = "Bearer $tok" ] || fail "header: $(cat out)"
+        [ "$(jq -r 'keys | join(",")' out)" = Authorization ] || fail "extra headers: $(cat out)"
+        [ ! -s err ] || fail "helper wrote to stderr: $(cat err)"
+        printf '%s' other-tok > "$tokens/server-agent"; chmod 600 "$tokens/server-agent"
+        [ "$(AGENT_DESK_ROLE=server-agent agent-desk-headers | jq -r .Authorization)" = "Bearer other-tok" ] \
+          || fail "named role header"
 
-        cfg=${mcpConfig}
-        [ "$(jq -r '.mcpServers["agent-desk"].headers.Authorization' "$cfg")" = 'Bearer ''${BG_DESK_TOKEN}' ] \
-          || fail "agent-desk entry must carry the token variable"
-        [ "$(jq -r '.mcpServers["agent-desk"].url' "$cfg")" = "${url}/mcp" ] || fail "agent-desk url"
-        [ "$(jq -r '.mcpServers | keys | join(",")' "$cfg")" = "agent-desk,nixos" ] \
-          || fail "servers: $(jq -c .mcpServers "$cfg")"
-        if grep -q tok-123 "$cfg"; then fail "token value in the MCP config"; fi
-
-        # desk-me: the person's session, with only the token-less entry added
-        # and the person's other MCP servers kept (no strict).
-        rm -f "$OUT_DIR/args"
-        if BG_DESK_TOKEN=tok-123 ${deskMe}/bin/desk-me 2> err; then fail "desk-me ran with an agent token"; fi
-        grep -q "for the person only" err || fail "desk-me refusal: $(cat err)"
-        if AGENT_DESK_ROLE=herdr-orchestrator ${deskMe}/bin/desk-me 2> err; then fail "desk-me ran in an agent role"; fi
-        [ ! -e "$OUT_DIR/args" ] || fail "claude ran despite a desk-me refusal"
-        (unset BG_DESK_TOKEN AGENT_DESK_ROLE; ${deskMe}/bin/desk-me --continue)
-        printf '%s\n' --mcp-config ${personMcpConfig} --continue > want-me-args
-        diff want-me-args "$OUT_DIR/args" || fail "desk-me arguments"
-        pcfg=${personMcpConfig}
-        [ "$(jq -r '.mcpServers | keys | join(",")' "$pcfg")" = "agent-desk" ] \
-          || fail "person servers: $(jq -c .mcpServers "$pcfg")"
-        [ "$(jq -r '.mcpServers["agent-desk"].url' "$pcfg")" = "${url}/mcp" ] || fail "person url"
-        [ "$(jq -r '.mcpServers["agent-desk"] | has("headers")' "$pcfg")" = false ] \
-          || fail "person entry must carry no token"
+        # The Home Manager entry.
+        entry=${entryJson}
+        [ "$(jq -r .type "$entry")" = http ] || fail "type: $(cat "$entry")"
+        [ "$(jq -r .url "$entry")" = "${url}/mcp" ] || fail "url: $(cat "$entry")"
+        [ "$(jq -r .headers.Authorization "$entry")" = ${lib.escapeShellArg deskLib.placeholderAuthorization} ] \
+          || fail "placeholder header: $(cat "$entry")"
+        [ "$(jq -r .headersHelper "$entry")" = ${lib.getExe configuredHelper} ] \
+          || fail "headersHelper: $(cat "$entry")"
+        [ "${serverNames}" = "agent-desk,nixos" ] || fail "servers: ${serverNames}"
+        grep -qF /home/check/.config/agent-desk/tokens ${lib.getExe configuredHelper} \
+          || fail "helper does not read the default tokenDir"
 
         touch $out
       '';
