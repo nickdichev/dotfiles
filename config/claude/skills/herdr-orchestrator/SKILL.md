@@ -70,7 +70,7 @@ Layout:
 - Use extra panes within a tab, via `herdr pane split <pane> --direction right|down --cwd <dir> --no-focus`, for closely related work such as a reviewer next to an implementer. Don't go beyond about three panes per tab.
 - Never run more than `orchestrator.max_workers` workers at once.
 
-Start each worker on its tier's model and effort with `desk-claude` (Claude with permissions skipped, as an agent-desk agent of your role) inside the new shell. Workers share your role's token; never start one with plain `dc`, which would reach agent-desk as the user:
+Start each worker on its tier's model and effort with `desk-claude` (Claude with permissions skipped, as an agent-desk agent of your role) inside the new shell. Workers share your role's token. Every worker you start or restart (implementers, reviewers, fix workers, replacements in the same pane) starts this way; never with plain `dc`, `dcc`, `dcr` or `claude` (no agent-desk entry, so it can't escalate) or `desk-me` (the person's launcher, which can answer):
 
 ```bash
 herdr pane run <pane_id> "desk-claude $AGENT_DESK_ROLE --model <tier.model> --effort <tier.effort>"
