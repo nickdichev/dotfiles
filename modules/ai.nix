@@ -20,6 +20,7 @@ let
   claude-code = llm-agents.claude-code;
   playwright-cli = inputs.portal-nix-overlay.packages.${pkgs.system}.playwright-cli;
   herdr = inputs.herdr.packages.${pkgs.system}.default;
+  marginalia = inputs.marginalia.packages.${pkgs.system}.default;
 
   # Generate the skill from the packaged CLI so its instructions always match
   # the Herdr version pinned by flake.lock.
@@ -72,6 +73,7 @@ in
       skills = {
         clean-stale-herdr = ../config/claude/skills/clean-stale-herdr;
         creating-skills = ../config/claude/skills/creating-skills;
+        cto-rollup = ../config/skills/cto-rollup;
         herdr-orchestrator = ../config/claude/skills/herdr-orchestrator;
         playwright-cli = ../config/claude/skills/playwright-cli;
         socratic-tutor = socraticTutorSkill;
@@ -110,6 +112,7 @@ in
 
     home.packages = [
       codex-profiles
+      marginalia
       pi
       playwright-cli
     ];
@@ -157,6 +160,11 @@ in
       # codex-profiles; ~/.codex/skills would apply only to the default home.
       ".agents/skills/audit-nix-app-updates" = {
         source = ../config/codex/skills/audit-nix-app-updates;
+        recursive = true;
+      };
+
+      ".agents/skills/cto-rollup" = {
+        source = ../config/skills/cto-rollup;
         recursive = true;
       };
 

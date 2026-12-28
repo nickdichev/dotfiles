@@ -16,6 +16,12 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # Markdown reader with Pele mermaid and inline comments, used by the cto-rollup skill.
+    marginalia = {
+      url = "github:nickdichev/marginalia";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     terminal-browser-src = {
       url = "github:zenbu-labs/terminal-browser/v0.16.4";
       flake = false;

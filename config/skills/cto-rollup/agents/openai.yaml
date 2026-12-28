@@ -1,0 +1,4 @@
+interface:
+  display_name: "CTO Rollup"
+  short_description: "Write a status rollup and serve it on the tailnet"
+  default_prompt: "Use $cto-rollup to write a CTO rollup of this project and serve it with marginalia."

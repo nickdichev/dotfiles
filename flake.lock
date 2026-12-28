@@ -216,6 +216,26 @@
         "type": "github"
       }
     },
+    "marginalia": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798414168,
+        "narHash": "sha256-3aw8CXtMr/9mruocK+AQtRfQUuI+AzvwSA2K5yoDWgI=",
+        "owner": "nickdichev",
+        "repo": "marginalia",
+        "rev": "5d1b8fd4e028571edf5e3b353df04f2c0fc9262b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nickdichev",
+        "repo": "marginalia",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1785318670,
@@ -392,6 +412,7 @@
         "hermes-agent": "hermes-agent",
         "janestreet-agent-skills": "janestreet-agent-skills",
         "llm-agents": "llm-agents",
+        "marginalia": "marginalia",
         "nixpkgs": "nixpkgs_3",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "portal-nix-overlay": "portal-nix-overlay",

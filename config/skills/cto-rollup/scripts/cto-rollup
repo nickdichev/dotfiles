@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# Bookkeeping for the cto-rollup skill: where a project's rollups live, backing
+# up the current one, linking history, and serving everything with marginalia.
+#
+#   cto-rollup info       print KEY=VALUE facts about this project's rollup
+#   cto-rollup rotate     back up rollup.md into history/ (with its comment threads)
+#   cto-rollup finalize   (re)write the "Previous rollups" section of rollup.md
+#   cto-rollup serve      make sure marginalia is serving all rollups; print URLs
+#
+# Layout:  $CTO_ROLLUP_HOME/<project>/rollup.md
+#          $CTO_ROLLUP_HOME/<project>/history/<YYYY-MM-DD-HHMM>.md
+set -euo pipefail
+
+root="${CTO_ROLLUP_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/cto-rollup}"
+port="${CTO_ROLLUP_PORT:-7718}"
+ts_port="${CTO_ROLLUP_TS_PORT:-8444}"
+mdata="${XDG_DATA_HOME:-$HOME/.local/share}/marginalia"
+marker='<!-- cto-rollup:previous -->'
+
+mkdir -p "$root"
+# marginalia keys comments by absolute path without resolving symlinks, so
+# always use the physical path.
+root="$(cd "$root" && pwd -P)"
+
+marginalia() {
+  if command -v marginalia >/dev/null 2>&1; then
+    command marginalia "$@"
+  else
+    nix run github:nickdichev/marginalia -- "$@"
+  fi
+}
+
+# Name the project after the main worktree, so linked worktrees share one rollup.
+repo="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+if [[ -n "$repo" ]]; then
+  repo="$(dirname "$repo")"
+else
+  repo="$(pwd -P)"
+fi
+project="${CTO_ROLLUP_PROJECT:-$(basename "$repo")}"
+dir="$root/$project"
+current="$dir/rollup.md"
+history="$dir/history"
+
+frontmatter() { # frontmatter <file> <key>
+  awk -v k="$2" 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit}
+    NR>1 && index($0, k": ")==1 {sub(k": *", ""); gsub(/^"|"$/, ""); print; exit}' "$1"
+}
+
+comment_file() { # comment_file <abs path>: marginalia's store file for a doc
+  printf '%s/comments/%s.json' "$mdata" "$(printf %s "$1" | shasum -a 256 | cut -c1-16)"
+}
+
+server_up() { curl -sf "http://127.0.0.1:$port/api/docs" >/dev/null 2>&1; }
+
+tailnet_host() {
+  command -v tailscale >/dev/null 2>&1 || return 0
+  tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty' | sed 's/\.$//'
+}
+
+doc_url() { # doc_url <abs path>: tailnet URL (or local) for a served doc
+  local id host base
+  id="$(curl -sf "http://127.0.0.1:$port/api/docs" | jq -r --arg p "$1" '.[] | select(.path == $p) | .id' | head -1)"
+  host="$(tailnet_host)"
+  if [[ -n "$host" ]]; then base="https://$host:$ts_port"; else base="http://127.0.0.1:$port"; fi
+  if [[ -n "$id" ]]; then echo "$base/d/$id"; else echo "$base/"; fi
+}
+
+cmd_info() {
+  echo "PROJECT=$project"
+  echo "REPO=$repo"
+  echo "DIR=$dir"
+  echo "CURRENT=$current"
+  echo "HISTORY=$history"
+  echo "EXISTS=$([[ -f "$current" ]] && echo yes || echo no)"
+  if [[ -f "$current" ]]; then
+    echo "LAST_DATE=$(frontmatter "$current" date)"
+    echo "LAST_COMMIT=$(frontmatter "$current" commit)"
+  fi
+  echo "HEAD=$(git -C "$repo" rev-parse HEAD 2>/dev/null || true)"
+  echo "BRANCH=$(git -C "$repo" branch --show-current 2>/dev/null || true)"
+  echo "BACKUPS=$(find "$history" -name '*.md' 2>/dev/null | wc -l | tr -d ' ')"
+  if server_up; then echo "SERVING=$(doc_url "$current")"; else echo "SERVING=no"; fi
+}
+
+cmd_rotate() {
+  if [[ ! -f "$current" ]]; then
+    echo "NO_CURRENT=1 (first rollup for $project)"
+    mkdir -p "$dir"
+    return
+  fi
+  mkdir -p "$history"
+
+  # Name the backup after when that rollup was written, not now.
+  local date stamp backup n=1
+  date="$(frontmatter "$current" date)"
+  stamp="$(echo "$date" | sed -E 's/^([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}):([0-9]{2}).*/\1-\2\3/')"
+  [[ "$stamp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}$ ]] || stamp="$(date -r "$current" +%Y-%m-%d-%H%M)"
+  backup="$history/$stamp.md"
+  while [[ -e "$backup" ]]; do backup="$history/$stamp-$((n++)).md"; done
+
+  # Print open feedback first so the new rollup can respond to it.
+  echo "----- open comments on the previous rollup -----"
+  marginalia comments "$current" 2>&1 || true
+  echo "------------------------------------------------"
+
+  mv "$current" "$backup"
+  # Its links pointed at history/x.md from one level up; it now lives in history/.
+  sed -i.bak -e 's#](history/#](#g' "$backup" && rm -f "$backup.bak"
+  printf '\n---\n\n_Superseded by the [current rollup](../rollup.md)._\n' >>"$backup"
+
+  # Move its comment threads with it, so they keep their line anchors and the
+  # new rollup.md starts clean.
+  local from to
+  from="$(comment_file "$current")"
+  to="$(comment_file "$backup")"
+  if [[ -f "$from" ]]; then
+    jq --arg p "$backup" '.path = $p' "$from" >"$to" && rm -f "$from"
+  fi
+
+  echo "BACKUP=$backup"
+}
+
+cmd_finalize() {
+  [[ -f "$current" ]] || { echo "no $current to finalize" >&2; exit 1; }
+
+  local tmp f title date
+  tmp="$(mktemp)"
+  # Drop any previous generated section, then append a fresh one.
+  awk -v m="$marker" '$0 == m {exit} {print}' "$current" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' >"$tmp"
+  {
+    printf '\n%s\n\n## Previous rollups\n\n' "$marker"
+    local found=0
+    while IFS= read -r f; do
+      found=1
+      title="$(grep -m1 '^# ' "$f" | sed 's/^# //')"
+      date="$(frontmatter "$f" date)"
+      printf -- '- [%s](history/%s)%s\n' "${date:-$(basename "$f" .md)}" "$(basename "$f")" "${title:+ — $title}"
+    done < <(find "$history" -maxdepth 1 -name '*.md' 2>/dev/null | sort -r)
+    [[ $found == 1 ]] || printf '_None yet: this is the first rollup._\n'
+  } >>"$tmp"
+  mv "$tmp" "$current"
+  echo "FINALIZED=$current"
+}
+
+cmd_serve() {
+  if ! server_up; then
+    local log="$root/.marginalia.log"
+    nohup bash -c "$(declare -f marginalia); marginalia serve --port '$port' --ts-port '$ts_port' '$root'" \
+      >"$log" 2>&1 </dev/null &
+    disown
+    for _ in $(seq 1 60); do
+      server_up && break
+      sleep 0.5
+    done
+    if ! server_up; then
+      echo "marginalia did not start; log:" >&2
+      tail -20 "$log" >&2
+      exit 1
+    fi
+    sleep 1 # let `tailscale serve` come up or fail
+    if grep -qi 'access denied' "$log"; then
+      echo "WARN=tailscale serve was denied; run: sudo tailscale set --operator=\$USER" >&2
+    fi
+  fi
+  echo "URL=$(doc_url "$current")"
+  echo "INDEX=$(doc_url "")"
+}
+
+case "${1:-info}" in
+  info) cmd_info ;;
+  rotate) cmd_rotate ;;
+  finalize) cmd_finalize ;;
+  serve) cmd_serve ;;
+  *)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac
