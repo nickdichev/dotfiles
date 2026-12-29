@@ -3,7 +3,8 @@
 # Every Claude session gets one `agent-desk` MCP entry. It reaches the
 # service as an agent: a headers helper reads the bearer token of the role in
 # `$AGENT_DESK_ROLE` (default `herdr-orchestrator`) from `<tokenDir>/<role>`
-# each time Claude connects. The token never enters the Nix store, the
+# each time Claude connects. Tokens are provisioned by clan vars: the file may
+# be a symlink to a 0400 secret under /run/secrets. The token never enters the Nix store, the
 # environment, a command line or a log: only Claude reads it, from the
 # helper's stdout. Agents file, wait and reply; the person answers only on
 # the agent-desk web page.
@@ -47,11 +48,11 @@ rec {
         token_file="$token_dir/$role"
 
         [ -f "$token_file" ] \
-          || refuse "no token for role '$role' at $token_file (create one on ${url}/tokens and save it there with mode 600)"
+          || refuse "no token for role '$role' at $token_file (tokens are provisioned by clan vars; check that the role is declared in the clan config and the machine is deployed)"
 
         mode="$(stat -L -c %a "$token_file")"
         [ "''${mode: -2}" = "00" ] \
-          || refuse "$token_file is readable by others (mode $mode); run chmod 600 on it"
+          || refuse "$token_file is readable by others (mode $mode); a clan-provisioned token is a symlink to a 0400 secret, so check the clan vars permissions"
 
         token="$(tr -d '[:space:]' < "$token_file")"
         [ -n "$token" ] || refuse "$token_file is empty"
