@@ -11,7 +11,7 @@ You are the orchestrator. You don't write the code yourself. Your job is to spli
 
 Load the `herdr` skill first, and follow its safety rules and CLI conventions throughout. Check that you are inside Herdr (`test "${HERDR_ENV:-}" = 1`); if not, say so and stop.
 
-Every Claude session has the `agent-desk` MCP entry and reaches the desk as an agent of `${AGENT_DESK_ROLE:-herdr-orchestrator}`; you file, wait and reply, and the person answers only on the desk web page. Load the `agent-desk` skill; it is how you escalate. Don't stop when the desk is missing: if the `desk_*` tools are missing or fail (agent-desk is down, or the role's token file is missing or readable by others), say so in your first summary and keep going; escalations take the [desk-unreachable](#desk-unreachable) path until it is back. Never print, copy or read out a token file (`~/.config/agent-desk/tokens/*`); anything printed lands in a transcript.
+Every Claude session has the `agent-desk` MCP entry and reaches the desk as an agent of `${AGENT_DESK_ROLE:-herdr-orchestrator}`; you file, wait and reply, and the person answers only on the desk web page. Load the `agent-desk` skill; it is how you escalate. Don't stop when the desk is missing: if the `desk_*` tools are missing or fail (agent-desk is down, or the role's clan-provisioned token file is missing or readable by others), say so in your first summary and keep going; escalations take the [desk-unreachable](#desk-unreachable) path until it is back. Never print, copy or read out a token file (`~/.config/agent-desk/tokens/*`); anything printed lands in a transcript.
 
 ## Budget rules
 
@@ -180,12 +180,12 @@ Escalate to the user only when you can't proceed responsibly without the CTO:
 
 Don't escalate routine engineering choices; decide them and log them under `decisions`.
 
-Escalate through agent-desk, following the `agent-desk` skill. Never use AskUserQuestion, a `*-question.md` file, a "Decisions for Nick" status section or `herdr notification` for a decision; a blocking dialog stalls the whole run. The one exception is the single notification of the [desk-unreachable](#desk-unreachable) path.
+Nick's primary interface is agent-desk: every decision for him goes there, not to the terminal. Escalate through agent-desk, following the `agent-desk` skill. Never use AskUserQuestion, a `*-question.md` file, a "Decisions for Nick" status section or `herdr notification` for a decision; a blocking dialog stalls the whole run. The one exception is the single notification of the [desk-unreachable](#desk-unreachable) path.
 
 1. **Search**: `desk_search` for a prior decision on the same question. If one settles it, act on it, log it under `decisions` with the item's address, and stop here.
 2. **File**: `desk_file` with every field the `agent-desk` skill lists: title, question, two or more options with exactly one recommended and why, why it came up, links (the plan or epic, the bead, the PR, and `run` = `<HERDR_WORKSPACE_ID>/<slug>`), what it blocks (tasks and workers), what keeps running, urgency, `origin` = `<HERDR_WORKSPACE_ID>/<slug>/orch-<slug>`, `blocks_orchestrator: true` only when every remaining task depends on it, and a `deadline` ("go ahead with my recommendation after") when the recommendation is safe to apply by default. Use the bead ID as `dedupe_key` when there is one. Never put secrets in an item. If `desk_search` or `desk_file` fails, follow [Desk unreachable](#desk-unreachable) instead of steps 3–5.
-3. **Record** it under `escalations` in the ledger ([schema](references/ledger.md#escalations)), and list it under **Needs you** in the CTO summary.
-4. **Keep running** every task the decision doesn't block. Don't start work that depends on it. End your turn; the watcher keeps running, and you check the item on every wake ([When you wake](#4-when-you-wake)).
+3. **Record** it under `escalations` in the ledger ([schema](references/ledger.md#escalations)), and list it under **Needs you** in the CTO summary by its desk item id (`desk:item/<id>`).
+4. **Keep running** every task the decision doesn't block. Don't start work that depends on it. End your turn; the watcher keeps running, and when you are woken you check the item (`desk_get`) for the answer and act on it, on every wake ([When you wake](#4-when-you-wake)).
 5. **Wait** with `desk_wait` only when nothing else is useful (every remaining task is blocked on open items): at most about ten 60 s calls in a row, then end your turn. If the item has a deadline and nothing else will wake you before it, schedule one `CronCreate` wake-up shortly after the deadline. `bgr wait desk:item/<id>` will replace `desk_wait` once Battleground supports desk items.
 6. **Act** on the outcome as the `agent-desk` skill describes. By the form the user answered with:
    - `accept_recommendation` (or the item `expired`): the recommended option.
@@ -204,7 +204,7 @@ Escalate through agent-desk, following the `agent-desk` skill. Never use AskUser
 If `desk_search` or `desk_file` fails (the tools are missing, or the call errors or times out), the decision still goes to the CTO, degraded. Never fall back to AskUserQuestion or a question file.
 
 1. **Record** it under `escalations` with `item: null`, `state: "unfiled"`, and every field you would have filed in `pending` ([schema](references/ledger.md#escalations)).
-2. **Needs you**: list it in the CTO summary as `UNFILED (desk unreachable)` with its title, question, options with your recommendation, and what it blocks.
+2. **Needs you**: say the desk was unreachable and list it in the CTO summary as `UNFILED (desk unreachable)` with its title, question, options with your recommendation, and what it blocks.
 3. **Notify once**: `herdr notification show "orch-<slug>: decision needed (desk unreachable)" --body "<title>" --sound request`, then set `notified: true`. Never send a second notification for the same entry.
 4. **Keep running** every task it doesn't block, as for a filed item. Don't `desk_wait` on it.
 5. **Retry** on every later wake: `desk_search`, then `desk_file` with the recorded `pending` fields. When filing succeeds, set `item`, `filed_at` and `state: "open"`, clear `pending`, and list the item's address under **Needs you** instead. If the user gives you the answer in the conversation first, act on it as an answer, record it under `decisions`, and set `state: "answered"` without filing.

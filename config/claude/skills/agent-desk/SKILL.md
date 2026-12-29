@@ -1,15 +1,15 @@
 ---
 name: agent-desk
-description: Escalate a decision to a person through agent-desk, the decision queue, instead of asking in the terminal, writing a question file or sending a notification. Use when an agent needs a decision it should not make alone, is waiting on an item it filed, or must act on an item's answer.
+description: Escalate a decision to a person through agent-desk, the decision queue, instead of asking in the terminal, writing a question file or sending a notification. Any agent may use it: use when you need a decision you should not make alone, are waiting on an item you filed, or must act on an item's answer.
 ---
 
 # agent-desk
 
 agent-desk holds one decision queue per person. You file an item and keep working; the person answers on the agent-desk web page (phone or browser); you pick the answer up and act on it. Its tools are the `agent-desk` MCP server's `desk_*` tools. An item's address is `desk:item/<id>`.
 
-Every Claude session (`claude`, `dc`, and the workers an orchestrator starts) has the one `agent-desk` MCP entry and reaches the desk as an **agent**: a headers helper sends the bearer token of the role in `$AGENT_DESK_ROLE` (default `herdr-orchestrator`), read from a mode-600 file under `~/.config/agent-desk/tokens/`. You can file, wait and reply; you can never answer. The person answers only on the web page, never from a Claude session, so never answer on their behalf even if they tell you the answer: point them to the item's page.
+Every Claude session (`claude`, `dc`, and the workers an orchestrator starts) has the one `agent-desk` MCP entry and reaches the desk as an **agent**: a headers helper sends the bearer token of the role in `$AGENT_DESK_ROLE` (default `herdr-orchestrator`), read from the file `~/.config/agent-desk/tokens/<role>`. Tokens come from the clan config (clan vars provision each file, usually as a symlink to a 0400 secret); nobody creates or saves a token by hand. You can file, wait and reply; you can never answer. The person answers only on the web page, never from a Claude session, so never answer on their behalf even if they tell you the answer: point them to the item's page.
 
-If the token file is missing, empty or readable by others, the helper sends no token and the desk refuses the connection: the `desk_*` tools are missing or fail. Take the [desk-unreachable](#if-the-desk-is-unreachable) path and say in your summary that the role's token file needs fixing.
+If the token file is missing, empty or readable by others, the helper sends no token and the desk refuses the connection: the `desk_*` tools are missing or fail. Take the [desk-unreachable](#if-the-desk-is-unreachable) path and say in your summary that the role's token file is missing or unreadable (a clan vars problem, not something to fix by hand).
 
 ## When to file
 

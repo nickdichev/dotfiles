@@ -6,9 +6,10 @@
 # reply, never answer. The person answers only on the agent-desk web page.
 # See lib/agent-desk.nix for the headers helper and its fail-closed rules.
 #
-# Tokens are created by the person on <url>/tokens and saved, one file per
-# role, under `tokenDir` with mode 600. They never enter git, the Nix store
-# or the environment.
+# Tokens are provisioned by clan vars (the sibling clan repo), one file per
+# role at `<tokenDir>/<role>`; the file may be a symlink to a 0400 secret
+# under /run/secrets. Nobody creates or saves tokens by hand. They never enter
+# git, the Nix store or the environment.
 {
   config,
   lib,
@@ -34,7 +35,7 @@ in
     url = mkOption {
       type = types.str;
       default = "https://agent-desk.tailb22a98.ts.net";
-      description = "Base URL of agent-desk (tailnet only). MCP is at <url>/mcp, tokens at <url>/tokens.";
+      description = "Base URL of agent-desk (tailnet only). MCP is at <url>/mcp.";
     };
 
     queueOwner = mkOption {
@@ -48,8 +49,8 @@ in
       default = "${config.xdg.configHome}/agent-desk/tokens";
       defaultText = lib.literalExpression ''"''${config.xdg.configHome}/agent-desk/tokens"'';
       description = ''
-        Directory holding one token file per role (mode 600), not managed by
-        Nix. The headers helper reads `<tokenDir>/''${AGENT_DESK_ROLE:-${deskLib.defaultRole}}`.
+        Directory holding one token file per role, provisioned by clan vars
+        (each file may be a symlink to a 0400 secret), not written by Nix. The headers helper reads `<tokenDir>/''${AGENT_DESK_ROLE:-${deskLib.defaultRole}}`.
       '';
     };
 
@@ -78,7 +79,7 @@ in
     };
 
     # The token directory, private to the user; the tokens themselves are
-    # saved by hand from the tokens page.
+    # provisioned by clan vars.
     home.activation.agentDeskTokenDir = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       run mkdir -p ${lib.escapeShellArg cfg.tokenDir}
       run chmod 700 ${lib.escapeShellArg cfg.tokenDir}
