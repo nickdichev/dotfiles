@@ -51,7 +51,35 @@ comment_file() { # comment_file <abs path>: marginalia's store file for a doc
   printf '%s/comments/%s.json' "$mdata" "$(printf %s "$1" | shasum -a 256 | cut -c1-16)"
 }
 
-server_up() { curl -sf "http://127.0.0.1:$port/api/docs" >/dev/null 2>&1; }
+# True when the server on port $1 is a marginalia serving this rollup root, not
+# just something that answers: /api/docs must list a doc under "$root/".
+serves_rollups() {
+  curl -sf --max-time 5 "http://127.0.0.1:$1/api/docs" 2>/dev/null |
+    jq -e --arg r "$root/" 'type == "array" and any(.[]; (.path // "") | startswith($r))' >/dev/null 2>&1
+}
+
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+server_up() { serves_rollups "$port"; }
+
+# Settle on a port: keep $port if it already serves the rollups or is free;
+# otherwise move to the next free one (shifting the tailnet port to match).
+pick_port() {
+  local p="$port" i
+  for i in $(seq 0 20); do
+    p=$((port + i))
+    if serves_rollups "$p" || ! port_in_use "$p"; then
+      if ((i > 0)); then
+        echo "WARN=port $port is held by something that does not serve $root; using $p" >&2
+        ts_port=$((ts_port + i))
+      fi
+      port="$p"
+      return 0
+    fi
+  done
+  echo "port $port and the next 20 are all held by other servers; set CTO_ROLLUP_PORT" >&2
+  return 1
+}
 
 tailnet_host() {
   command -v tailscale >/dev/null 2>&1 || return 0
@@ -144,6 +172,7 @@ cmd_finalize() {
 }
 
 cmd_serve() {
+  pick_port
   if ! server_up; then
     local log="$root/.marginalia.log"
     nohup bash -c "$(declare -f marginalia); marginalia serve --port '$port' --ts-port '$ts_port' '$root'" \
