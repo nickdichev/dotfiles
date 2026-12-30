@@ -8,6 +8,9 @@ decision model through OpenRouter) settles fuzzy cases it is confident about.
 
 All tunables come from ~/.config/herdr-orchestrator/config.toml, which Home
 Manager renders from `profiles.ai.orchestrator`.
+
+A ledger with `"backend": "battleground"` (the battleground-orchestrator
+skill) is watched through `bgr` instead of `herdr`; everything else is shared.
 """
 
 from __future__ import annotations
@@ -204,6 +207,70 @@ def herdr_read(target: str, lines: int) -> str:
 
 def herdr_prompt(target: str, text: str) -> None:
     run(["herdr", "agent", "prompt", target, text])
+
+
+# `bgr` states as Herdr statuses. An orchestrator whose turn ended while its
+# workers run shows `waiting`: it is ready for input. A waiting worker has
+# said it isn't done, so it gets no idle nudge, only the stall check.
+BGR_STATUS = {"waiting": "working"}
+BGR_ORCHESTRATOR_STATUS = {"waiting": "idle"}
+
+
+def on_battleground(ledger: dict[str, Any]) -> bool:
+    return ledger.get("backend") == "battleground"
+
+
+def bgr_agents(ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Live terminals keyed by ID (`t7`), shaped like Herdr's agent records.
+
+    Battleground doesn't list Claude session IDs, so they come from the
+    ledger: the last one recorded is the current one. A worker the
+    orchestrator recorded before its terminal ID is found by its name.
+    """
+    listed = [t for t in json.loads(run(["bgr", "list"])) if t["alive"]]
+    ids = {t["name"]: t["id"] for t in listed if t["name"]}
+    for worker in ledger.get("workers", []):
+        if not worker.get("pane_id") and worker["name"] in ids:
+            worker["pane_id"] = ids[worker["name"]]
+    orchestrator = ledger.get("orchestrator_pane")
+    sessions = {w.get("pane_id"): w.get("session_ids") or [] for w in ledger.get("workers", [])}
+    sessions[orchestrator] = ledger.get("orchestrator_sessions") or []
+    agents = {}
+    for t in listed:
+        state = t["attention"]["state"]
+        names = BGR_ORCHESTRATOR_STATUS if t["id"] == orchestrator else BGR_STATUS
+        agent = {"pane_id": t["id"], "name": t["name"], "agent_status": names.get(state, state)}
+        if sessions.get(t["id"]):
+            agent["agent_session"] = {"value": sessions[t["id"]][-1]}
+        agents[t["id"]] = agent
+    return agents
+
+
+def list_agents(ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return bgr_agents(ledger) if on_battleground(ledger) else herdr_agents()
+
+
+def read_agent(ledger: dict[str, Any], target: str, lines: int) -> str:
+    if on_battleground(ledger):
+        return run(["bgr", "read", target, "--scrollback", "--lines", str(lines)])
+    return herdr_read(target, lines)
+
+
+def prompt_agent(ledger: dict[str, Any], target: str, text: str) -> None:
+    """Hand text to an agent. Battleground types it in, or leaves it in the
+    inbox for the agent's hooks while the agent is busy or blocked."""
+    if on_battleground(ledger):
+        run(["bgr", "mail", "send", target, text, "--via", "inject"])
+    else:
+        herdr_prompt(target, text)
+
+
+def type_command(ledger: dict[str, Any], pane: str, text: str) -> None:
+    """Submit a slash command, which must arrive as typed, not as mail."""
+    if on_battleground(ledger):
+        run(["bgr", "type", pane, text, "--enter"])
+    else:
+        herdr_prompt(pane, text)
 
 
 @dataclass
@@ -575,7 +642,8 @@ class Engine:
         actions: list[Action] = []
         w_cfg = self.cfg["watcher"]
         debounce = w_cfg["debounce_seconds"]
-        live = [w for w in self.ledger.get("workers", []) if w.get("status") == "running"]
+        # A worker without a pane is still being started, not gone.
+        live = [w for w in self.ledger.get("workers", []) if w.get("status") == "running" and w.get("pane_id")]
 
         for worker in live:
             name = worker["name"]
@@ -838,8 +906,9 @@ def orchestrator_view(session_id: str, window: int, workers: list[str]) -> tuple
             used = sum(usage.get(k) or 0 for k in (
                 "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
             ctx = 100.0 * used / window
-        if rec.get("type") == "user":
-            text = json.dumps(msg.get("content", ""))
+        # Battleground's hooks hand mail over as an attachment, not a prompt.
+        if rec.get("type") in ("user", "attachment"):
+            text = json.dumps(msg.get("content") or rec.get("attachment") or "")
             for name in workers:
                 if name not in mentions and f"[{name}]" in text:
                     mentions[name] = parse_time(rec.get("timestamp"))
@@ -1039,9 +1108,9 @@ def cmd_watch(args: argparse.Namespace) -> int:
         engine = Engine(cfg, ledger, state)
         now = time.time()
         try:
-            agents = herdr_agents()
+            agents = list_agents(ledger)
         except (subprocess.SubprocessError, OSError, ValueError) as exc:
-            log(f"herdr agent list failed: {exc}")
+            log(f"listing agents failed: {exc}")
             time.sleep(w_cfg["poll_seconds"])
             continue
 
@@ -1060,9 +1129,9 @@ def cmd_watch(args: argparse.Namespace) -> int:
         reports = {w["name"]: read_report(run_dir / f"{w['name']}.report.md") for w in ledger.get("workers", [])}
         pane_sigs = {}
         for w in live:
-            if (agents.get(w.get("pane_id", "")) or {}).get("agent_status") == "working":
+            if (agents.get(w.get("pane_id") or "") or {}).get("agent_status") == "working":
                 try:
-                    pane_sigs[w["name"]] = pane_signature(herdr_read(w["pane_id"], 40))
+                    pane_sigs[w["name"]] = pane_signature(read_agent(ledger, w["pane_id"], 40))
                 except (subprocess.SubprocessError, OSError):
                     pass
         prs: dict[str, PrInfo] = {}
@@ -1089,7 +1158,7 @@ def cmd_watch(args: argparse.Namespace) -> int:
                 orch_session, cfg["orchestrator"]["context_window_tokens"],
                 [w["name"] for w in ledger.get("workers", [])])
         if orch and ledger.get("rotate_requested") and not args.dry_run:
-            restart_orchestrator(ledger_path, orch, state)
+            restart_orchestrator(ledger_path, ledger, orch, state)
             time.sleep(w_cfg["poll_seconds"])
             continue
 
@@ -1106,7 +1175,9 @@ def cmd_watch(args: argparse.Namespace) -> int:
         time.sleep(w_cfg["poll_seconds"])
 
 
-def restart_orchestrator(ledger_path: Path, orch: dict[str, Any], state: dict[str, Any]) -> None:
+def restart_orchestrator(
+    ledger_path: Path, ledger: dict[str, Any], orch: dict[str, Any], state: dict[str, Any]
+) -> None:
     """Clear the orchestrator once it is idle and have it rebuild from the ledger.
 
     The orchestrator writes its handoff and sets `rotate_requested`; it can't
@@ -1117,14 +1188,15 @@ def restart_orchestrator(ledger_path: Path, orch: dict[str, Any], state: dict[st
     pane = orch["pane_id"]
     log("rotating orchestrator")
     try:
-        herdr_prompt(pane, "/clear")
+        type_command(ledger, pane, "/clear")
         deadline = time.time() + 60
         while time.time() < deadline:
             time.sleep(3)
-            status = json.loads(run(["herdr", "agent", "get", pane]))["result"]["agent"]["agent_status"]
+            status = list_agents(ledger)[pane]["agent_status"]
             if status in ("idle", "done"):
                 break
-        herdr_prompt(pane, f"/herdr-orchestrator --resume {ledger_path}")
+        skill = "battleground-orchestrator" if on_battleground(ledger) else "herdr-orchestrator"
+        type_command(ledger, pane, f"/{skill} --resume {ledger_path}")
     except (subprocess.SubprocessError, OSError, ValueError, KeyError) as exc:
         log(f"rotation failed: {exc}")
         return
@@ -1138,7 +1210,7 @@ def restart_orchestrator(ledger_path: Path, orch: dict[str, Any], state: dict[st
 def classify_worker(cfg, backend, ledger, action: Action) -> Classification | None:
     worker = next(w for w in ledger["workers"] if w["name"] == action.worker)
     try:
-        pane = herdr_read(worker["pane_id"], cfg["classifier"]["pane_lines"])
+        pane = read_agent(ledger, worker["pane_id"], cfg["classifier"]["pane_lines"])
         result = backend.classify(redact(pane))
     except Exception as exc:  # Any failure escalates; never crash the loop.
         log(f"classify {action.worker} failed: {exc}")
@@ -1187,7 +1259,7 @@ def deliver(engine: Engine, ledger: dict[str, Any], actions: list[Action], *, dr
         if dry_run:
             continue
         try:
-            herdr_prompt(names.get(action.worker) or action.worker, action.text)
+            prompt_agent(ledger, names.get(action.worker) or action.worker, action.text)
         except (subprocess.SubprocessError, OSError) as exc:
             log(f"nudge failed: {exc}")
             engine.forget(action.key)
@@ -1200,7 +1272,7 @@ def deliver(engine: Engine, ledger: dict[str, Any], actions: list[Action], *, dr
         return
     target = ledger.get("orchestrator_agent") or ledger.get("orchestrator_pane")
     try:
-        herdr_prompt(target, text)
+        prompt_agent(ledger, target, text)
     except (subprocess.SubprocessError, OSError) as exc:
         log(f"notify failed: {exc}")
         for action in notes:

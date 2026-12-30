@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "herdr_orch.py"
@@ -458,6 +459,62 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(result["escalated"], 0.5)
         self.assertEqual(result["accuracy"], 0.75)
         self.assertAlmostEqual(result["cost_per_1k"], 1000 * (0.004 + 0.02) / 4)
+
+
+class BattlegroundTests(unittest.TestCase):
+    LEDGER = {
+        "backend": "battleground",
+        "orchestrator_pane": "t1",
+        "orchestrator_sessions": ["old", "now"],
+        "workers": [{"name": "run-a", "pane_id": "t2", "session_ids": ["s-a"]}],
+    }
+
+    def agents(self, *terminals: tuple[str, str, bool]) -> dict:
+        listed = [{"id": i, "name": "", "alive": alive, "attention": {"state": state}}
+                  for i, state, alive in terminals]
+        with mock.patch.object(herdr_orch, "run", return_value=json.dumps(listed)) as run:
+            agents = herdr_orch.list_agents(self.LEDGER)
+        run.assert_called_once_with(["bgr", "list"])
+        return agents
+
+    def test_waiting_is_ready_for_an_orchestrator_and_busy_for_a_worker(self) -> None:
+        agents = self.agents(("t1", "waiting", True), ("t2", "waiting", True))
+        self.assertEqual(agents["t1"]["agent_status"], "idle")
+        self.assertEqual(agents["t2"]["agent_status"], "working")
+
+    def test_sessions_come_from_the_ledger_newest_last(self) -> None:
+        agents = self.agents(("t1", "idle", True), ("t2", "done", True), ("t9", "idle", True))
+        self.assertEqual(agents["t1"]["agent_session"], {"value": "now"})
+        self.assertEqual(agents["t2"]["agent_session"], {"value": "s-a"})
+        self.assertNotIn("agent_session", agents["t9"])
+
+    def test_finished_terminals_are_gone(self) -> None:
+        self.assertNotIn("t2", self.agents(("t1", "idle", True), ("t2", "done", False)))
+
+    def test_a_worker_recorded_before_its_terminal_is_found_by_name(self) -> None:
+        ledger = {"backend": "battleground", "workers": [
+            {"name": "run-a", "pane_id": None, "session_ids": ["s-a"]}, {"name": "run-b", "pane_id": None}]}
+        listed = [{"id": "t2", "name": "run-a", "alive": True, "attention": {"state": "done"}}]
+        with mock.patch.object(herdr_orch, "run", return_value=json.dumps(listed)):
+            agents = herdr_orch.list_agents(ledger)
+        self.assertEqual([w["pane_id"] for w in ledger["workers"]], ["t2", None])
+        self.assertEqual(agents["t2"]["agent_session"], {"value": "s-a"})
+
+    def test_a_worker_without_a_pane_is_not_gone(self) -> None:
+        ledger = copy.deepcopy(LEDGER)
+        ledger["workers"][0]["pane_id"] = None
+        self.assertEqual(Harness(ledger=ledger).step(obs(0.0, status=None)), [])
+
+    def test_messages_go_by_mail_and_slash_commands_are_typed(self) -> None:
+        with mock.patch.object(herdr_orch, "run") as run:
+            herdr_orch.prompt_agent(self.LEDGER, "t2", "hello")
+            herdr_orch.type_command(self.LEDGER, "t1", "/clear")
+            herdr_orch.prompt_agent({}, "w1:p2", "hello")
+        self.assertEqual([c.args[0] for c in run.call_args_list], [
+            ["bgr", "mail", "send", "t2", "hello", "--via", "inject"],
+            ["bgr", "type", "t1", "/clear", "--enter"],
+            ["herdr", "agent", "prompt", "w1:p2", "hello"],
+        ])
 
 
 if __name__ == "__main__":

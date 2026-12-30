@@ -74,6 +74,7 @@ in
         clean-stale-herdr = ../config/claude/skills/clean-stale-herdr;
         creating-skills = ../config/claude/skills/creating-skills;
         cto-rollup = ../config/skills/cto-rollup;
+        battleground-orchestrator = ../config/claude/skills/battleground-orchestrator;
         herdr-orchestrator = ../config/claude/skills/herdr-orchestrator;
         playwright-cli = ../config/claude/skills/playwright-cli;
         socratic-tutor = socraticTutorSkill;
