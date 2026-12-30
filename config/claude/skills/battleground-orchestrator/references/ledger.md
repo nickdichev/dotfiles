@@ -26,7 +26,7 @@
       "model": "<tier.model>",
       "effort": "<tier.effort>",
       "recipe": null,
-      "pane_id": "<terminal ID, from bgr spawn>",
+      "pane_id": "<terminal ID, from bgr spawn | null once its terminal is closed>",
       "cwd": "...",
       "worktree": null,
       "status": "running|done|failed|closed",
@@ -118,7 +118,7 @@ One entry per agent-desk item you filed or joined, or tried to file while the de
 ]
 ```
 
-- `state` is the last state you saw; pass it as `seen_state` to `desk_wait`. `unfiled` is the ledger's own state for an item the desk never received; never pass it to `desk_wait`.
+- `state` is the last state you saw. An item that is `open` has one `bgr wait` running in the background (SKILL.md [Escalation](../SKILL.md#escalation)); after a restart, start it again. `unfiled` is the ledger's own state for an item the desk never received; there is nothing to wait on.
 - `pending` holds the full R1 content (title, question, options with the recommendation and why, why, links, blocks, keeps running, urgency, origin, `blocks_orchestrator`, deadline, `dedupe_key`), so a retry after a restart can file it unchanged. No secrets, as for a filed item. A deadline in `pending` takes effect only once filed: never apply the recommendation by default to an unfiled entry.
 - `notified` is true once the single desk-unreachable `bgr need-user` was raised for this entry; never raise another.
 - Close the loop only when `outcome` is acted on, recorded under `decisions`, and `beads_commented` is true (or `bead` is null). A `withdrawn` item you only joined closes with `outcome: "withdrawn by its filer"`.
