@@ -223,11 +223,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798662277,
-        "narHash": "sha256-DME6UutKi/+STGw369rf4vUI+jqX7eJ6sgsFUYyIp/k=",
+        "lastModified": 1798673064,
+        "narHash": "sha256-U+0HuRUXj6/cF7rkuBmyQBdKs993TtaWi+o9z2nZsnQ=",
         "owner": "nickdichev",
         "repo": "marginalia",
-        "rev": "4949eaa9f92f0598ad14e12a3913dbd0d396af4b",
+        "rev": "0f77fbd0511e47ee969d6d7b3a3fd741413a3ad2",
         "type": "github"
       },
       "original": {
