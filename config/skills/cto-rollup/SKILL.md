@@ -80,6 +80,9 @@ keyed by path, and the script moves them with the backup.
 
 - Ports: `CTO_ROLLUP_PORT` (local, default 7718) and `CTO_ROLLUP_TS_PORT` (tailnet HTTPS,
   default 8444), so it doesn't collide with an ad hoc `marginalia` on 7717/8443.
+  `serve` reuses a server anywhere in the next 20 ports whose `/api/docs` lists docs under
+  the rollup root; otherwise it warns and takes the first free port (tailnet port shifted
+  to match). `info` and `serve` print URLs for the port actually picked.
 - The project name is the main worktree's directory name. Override it with `CTO_ROLLUP_PROJECT`.
 - The user reads the rollup in marginalia, comments inline, and asks for the next rollup.
   Those comments are step 2's input, so the loop closes on its own.

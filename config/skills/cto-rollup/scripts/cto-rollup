@@ -51,7 +51,58 @@ comment_file() { # comment_file <abs path>: marginalia's store file for a doc
   printf '%s/comments/%s.json' "$mdata" "$(printf %s "$1" | shasum -a 256 | cut -c1-16)"
 }
 
-server_up() { curl -sf "http://127.0.0.1:$port/api/docs" >/dev/null 2>&1; }
+# True when the server on port $1 is a marginalia serving this rollup root, not
+# just something that answers: /api/docs must list a doc under "$root/".
+serves_rollups() {
+  curl -sf --max-time 5 "http://127.0.0.1:$1/api/docs" 2>/dev/null |
+    jq -e --arg r "$root/" 'type == "array" and any(.[]; (.path // "") | startswith($r))' >/dev/null 2>&1
+}
+
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+server_up() { serves_rollups "$port"; }
+
+scan_max=20
+
+# Point $port (and $ts_port with it) at a server that already serves this
+# rollup root, scanning the whole range. Starts nothing.
+find_serving() {
+  local base="$port" tsbase="$ts_port" i p
+  for i in $(seq 0 "$scan_max"); do
+    p=$((base + i))
+    ((p <= 65535 && tsbase + i <= 65535)) || break
+    if serves_rollups "$p"; then
+      port="$p"
+      ts_port=$((tsbase + i))
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Settle on a port: reuse a server already serving the rollups anywhere in the
+# range (so a freed lower port never gets a duplicate), else take the first free
+# port, shifting the tailnet port to match.
+pick_port() {
+  find_serving && return 0
+  local base="$port" tsbase="$ts_port" i p
+  for i in $(seq 0 "$scan_max"); do
+    p=$((base + i))
+    if ((p > 65535 || tsbase + i > 65535)); then
+      break
+    fi
+    if ! port_in_use "$p"; then
+      if ((i > 0)); then
+        echo "WARN=port $base is held by something that does not serve $root; using $p" >&2
+        ts_port=$((tsbase + i))
+      fi
+      port="$p"
+      return 0
+    fi
+  done
+  echo "no free port from $base (tried $scan_max more, max 65535); set CTO_ROLLUP_PORT" >&2
+  return 1
+}
 
 tailnet_host() {
   command -v tailscale >/dev/null 2>&1 || return 0
@@ -80,7 +131,7 @@ cmd_info() {
   echo "HEAD=$(git -C "$repo" rev-parse HEAD 2>/dev/null || true)"
   echo "BRANCH=$(git -C "$repo" branch --show-current 2>/dev/null || true)"
   echo "BACKUPS=$(find "$history" -name '*.md' 2>/dev/null | wc -l | tr -d ' ')"
-  if server_up; then echo "SERVING=$(doc_url "$current")"; else echo "SERVING=no"; fi
+  if find_serving; then echo "SERVING=$(doc_url "$current")"; else echo "SERVING=no"; fi
 }
 
 cmd_rotate() {
@@ -144,6 +195,7 @@ cmd_finalize() {
 }
 
 cmd_serve() {
+  pick_port
   if ! server_up; then
     local log="$root/.marginalia.log"
     nohup bash -c "$(declare -f marginalia); marginalia serve --port '$port' --ts-port '$ts_port' '$root'" \
