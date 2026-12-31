@@ -26,6 +26,11 @@ let
   terminalBrowser = pkgs.callPackage ../pkgs/terminal-browser { };
   terminalBrowserPlugin = "${inputs.terminal-browser-src}/herdr-plugin";
   desktop = pkgs.callPackage ../pkgs/herdr-app { };
+  # The backend bgr drives. The desktop app ships its own copy (bin/herdr-core
+  # and bin/hc), so install this one only where the app isn't installed, such
+  # as a headless machine.
+  core = pkgs.callPackage ../pkgs/herdr-core { };
+  bgr = inputs.battleground.packages.${pkgs.system}.bgr;
   desktopSupported = lib.meta.availableOn pkgs.stdenv.hostPlatform desktop;
 in
 {
@@ -42,7 +47,11 @@ in
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
       {
-        home.packages = [ herdr ];
+        home.packages = [
+          herdr
+          bgr
+        ]
+        ++ lib.optional (!cfg.desktop.enable) core;
 
         xdg.configFile."herdr/config.toml".source = ../config/herdr/config.toml;
 
