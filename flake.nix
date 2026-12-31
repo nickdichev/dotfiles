@@ -22,6 +22,10 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # Canvas of herdr-core terminals; only its `bgr` CLI is installed (modules/herdr.nix).
+    # Not following nixpkgs: its crane and rust-overlay pins go with its own.
+    battleground.url = "github:nickdichev/battleground";
+
     terminal-browser-src = {
       url = "github:zenbu-labs/terminal-browser/v0.16.4";
       flake = false;
