@@ -44,15 +44,38 @@ Then build a task graph: units of work small enough for one worker, their depend
 
 ## 2. Set up the run
 
-Pick a short slug for the run from the epic ID or the plan name (lowercase, `[a-z0-9-]`, at most 12 characters), for example `bd-a1b2` or `auth-rework`. Name yourself so workers can reach you:
+Pick a short slug for the run from the epic ID or the plan name (lowercase, `[a-z0-9-]`, at most 12 characters), for example `bd-a1b2` or `auth-rework`. If `bgr region list` already has a region called `<slug>`, or `bgr list` a terminal called `orch-<slug>`, pick another slug: names are how this run finds its own.
+
+### Stay in your project
+
+The Battleground canvas is split into **projects**: each is a canvas of its own. A project is a region with `meta.kind = "project"`; a workspace (an ordinary region, like the run's) belongs to a project when its `meta.project` holds that project's id. Everything else is the **Inbox**: each machine's `home` and every region without `meta.project`. A region made with a bare `bgr region create` is in the Inbox, so moving yourself into it pulls you out of the project the user put you in. The run stays in the project you were started in: you, the watcher and every worker.
+
+Find where you are before you create or move anything. A terminal can have entries in more than one region; the one with the newest `placed` is the one that shows it:
+
+```bash
+me=$(bgr whoami | jq -r .id)
+bgr region list | jq --arg me "$me" '
+  [ .[] as $r | $r.nodes[] | select(.kind == "terminal" and .what == $me)
+    | {id: $r.id, name: $r.name, home: $r.home, meta: $r.meta, x, y, placed} ]
+  | max_by(.placed)'
+```
+
+- `meta.kind == "project"`: you are loose in that project; its `id` is the run's project.
+- `meta.project` is set: you are in a workspace of that project. The value is the project's id (or its name, if only one project has it); look up its id in `bgr region list`.
+- `home`, or a region without `meta.project`: you are in the Inbox; the run has no project.
+- **No entry at all**: `bgr region list` shows only the regions on your own machine's core, and projects live on the computer running the app. If you run on another machine (a remote terminal shown in that computer's project), your entry is on the app computer's core. Run the same query with `bgr --host <m> region list` for each machine in `hc machine ls`. If one has your entry, use it as above; note that its regions are on that machine, and you will still create the run's region on your own. If none does, you can't tell where you are: **don't move yourself** (skip `bgr region move self` below, and the move back at the end), make the region without `--meta`, and say in your first CTO summary that the run's region is in the Inbox and why.
+
+Record the project's id and name as `project`, and the region you were in (its id, or `"home"`) and your `x`, `y` as `orchestrator_origin` in the ledger (see [references/ledger.md](references/ledger.md)). Then name yourself and make the run's workspace **in that project**, next to where you are:
 
 ```bash
 bgr set --name "orch-<slug>" --role orchestrator
-bgr region create "<slug>"        # one region per run; prints its id
+bgr region create "<slug>" --meta project=<project id> --rect=<x-40>,<y-60>,1400,900   # prints its id
 bgr region move self "<slug>"
 ```
 
-If `bgr region list` already has a region called `<slug>`, or `bgr list` a terminal called `orch-<slug>`, pick another slug: names are how this run finds its own.
+In the Inbox, leave out `--meta`. Canvas coordinates can be negative, so keep the `=` in `--rect=` and `--at=`. Then check: `bgr region list` must show the new region with `meta.project` = the project's id, and you in it. If it doesn't, move yourself back (`bgr region move self <origin id> --at=<x>,<y>`), fix the region with `bgr region set "<slug>" --meta project=<project id>`, and move again.
+
+Never move a node of this run into `home` or into a region of another project: `home` is the Inbox. The only moves of yourself are the one above and the one back when the run finishes.
 
 Create the ledger at `<state_dir>/battleground/<slug>.json` and the run directory `<state_dir>/battleground/<slug>/` beside it (`state_dir` is in the config's `[paths]`). The run directory holds the briefs, the worker reports and the watcher's state. The ledger is the source of truth for the run; its fields are in [references/ledger.md](references/ledger.md). It must have `"backend": "battleground"`, and `orchestrator_sessions` must end with your current `$CLAUDE_CODE_SESSION_ID`. Keep it current every time something changes.
 
@@ -68,7 +91,7 @@ If `classifier.backend` is `jev`, the watcher needs the variable named by `class
 
 ## 3. Launch workers
 
-Keep every worker in the run's region, on this machine (don't use `--host`). When a worker needs isolation, create the worktree with `git worktree add`, then start the worker there with `--cwd`. Never run more than `orchestrator.max_workers` workers at once.
+Keep every worker in the run's region, on your own machine. That is `bgr spawn`'s default: without `--host` it starts the terminal on the machine of the terminal you run in. Never pass `--host` in this run, and check once at the start that `BG_HOST` is unset (`printenv BG_HOST` prints nothing): `bgr` reads it as `--host` for every command. If it is set, run every `bgr` command as `env -u BG_HOST bgr …`. The run's region is on your machine's core too, and `--region` only finds regions on the machine the terminal starts on, so a worker sent elsewhere would also fall out of the region. Always pass `--region "<slug>"`: the region carries the project, so that is what keeps workers in your project. Never `--at` without `--region` (that puts it in no region, the Inbox), and never `--no-parent`. When a worker needs isolation, create the worktree with `git worktree add`, then start the worker there with `--cwd`. Never run more than `orchestrator.max_workers` workers at once.
 
 Write the brief to `<run dir>/<slug>-<task>.brief.md`, then start the worker on its tier's model and effort, with the brief as its first prompt. Give it a fresh session ID (`uuidgen | tr A-Z a-z`), because the watcher finds its transcript by that:
 
@@ -169,7 +192,7 @@ The watcher sends `[watch] orchestrator ROTATE ctx=N%` once your context passes 
 
 ## Restart
 
-When started with `--resume <ledger path>`: read the ledger, append your current `$CLAUDE_CODE_SESSION_ID` to its `orchestrator_sessions` (it changes with `/clear`; the watcher needs the new one), and run `herdr-orch config`. Then re-read the plan or epic that the ledger's `source` names, but only the parts its `handoff.next` and in-flight tasks need. Rebuild from those alone; never rely on an earlier conversation. Then run the [watcher check](#4-when-you-wake), `desk_get` every open escalation and start its background wait again if none is running, and act on `handoff.next`.
+When started with `--resume <ledger path>`: read the ledger, append your current `$CLAUDE_CODE_SESSION_ID` to its `orchestrator_sessions` (it changes with `/clear`; the watcher needs the new one), and run `herdr-orch config`. Then re-read the plan or epic that the ledger's `source` names, but only the parts its `handoff.next` and in-flight tasks need. Rebuild from those alone; never rely on an earlier conversation. Don't run §2's setup again and don't move yourself: the region and the ledger's `project` already exist. Then run the [watcher check](#4-when-you-wake), `desk_get` every open escalation and start its background wait again if none is running, and act on `handoff.next`.
 
 ## Escalation
 
@@ -239,7 +262,7 @@ When every task is done and verified, and every PR has passed its [PR gates](#5-
 2. Set `closed_at` in the ledger. The watcher exits on its own.
 3. Give the final CTO summary: what landed and where (branches or PRs), any follow-ups, and the token totals from `herdr-orch report <slug>`.
 4. Withdraw (`desk_withdraw`) any item you filed that is still open and no longer matters. If one still matters, the run isn't finished.
-5. Close the run's terminals, each worker's and then the watcher's, as [Closing a terminal](#closing-a-terminal) says, and set each closed worker's status to `closed`. Then `bgr region move self home` and `bgr region delete "<slug>"`, unless a terminal was left open. List the git worktrees and branches that remain; don't remove them.
+5. Close the run's terminals, each worker's and then the watcher's, as [Closing a terminal](#closing-a-terminal) says, and set each closed worker's status to `closed`. Then [put the region away](#putting-the-region-away). List the git worktrees and branches that remain; don't remove them.
 
 Don't merge, push, or open PRs unless the plan or the user asked for it.
 
@@ -252,6 +275,14 @@ Only ever close terminals that a ledger records, and never your own:
 3. **Usage is recorded**: run `herdr-orch record-usage --ledger <ledger> --worker <name>` if its `usage` is still null.
 4. `bgr kill <id>`.
 
+## Putting the region away
+
+`bgr region delete` sends every node still in the region to `home`, which is the Inbox, not the project. So empty it into the project first:
+
+1. **Yourself**, if you are still alive and moved yourself at setup: back where you came from, `bgr region move self <orchestrator_origin.region> --at=<x>,<y>`. If that region is gone, move into the ledger's `project` id instead; with no `project` (an Inbox run), `home`.
+2. **Anything left** in the region (a terminal you kept open, a card): `bgr region move <node> <project id>` for each member `bgr region list` still shows in it. With no `project`, leave them; the delete sends them to `home`.
+3. `bgr region delete "<slug>"`.
+
 ## Clean up old runs
 
 For `--clean [slug]`: close what earlier Battleground runs left behind, for example after a crash. With a slug, look at that run only; otherwise at every ledger `<state_dir>/battleground/*.json` (`state_dir` from `herdr-orch config`). Herdr's runs are `/clean-stale-herdr`'s, not yours.
@@ -259,5 +290,5 @@ For `--clean [slug]`: close what earlier Battleground runs left behind, for exam
 1. **Sort the runs.** A run is over if `closed_at` is set, or if its orchestrator is gone: `bgr list` has no terminal with the ID in `orchestrator_pane` and the name in `orchestrator_agent`. Any other run is active: leave it alone completely, even if it looks idle, and list it.
 2. **Look at what is left** of each run that is over: its recorded terminals that still exist, its region, its items under `escalations` that are still open on the desk, and its worktrees. A worker that is still `working` or `blocked` isn't stale: keep it and report it.
 3. **Confirm** with the user before closing anything if the run has no `closed_at` or more than five terminals would go. Show the list: run, terminal, task, state. Here you ask in the terminal, since the user is there and asked for this; it isn't a decision for agent-desk.
-4. **Close** each one as [Closing a terminal](#closing-a-terminal) says, the watcher last, and set the worker's status to `closed`. When none of the run's terminals are left, delete its region if `bgr region list` shows it empty, and set `closed_at` if it isn't set.
+4. **Close** each one as [Closing a terminal](#closing-a-terminal) says, the watcher last, and set the worker's status to `closed`. When none of the run's terminals are left, put its region away as [Putting the region away](#putting-the-region-away) says (step 1 only if the run's orchestrator is you), and set `closed_at` if it isn't set. Never move another run's orchestrator, and never move anything to `home` when the ledger names a `project`.
 5. **Report**: what was closed, what was kept and why, and the worktrees, branches and open desk items that remain. Don't remove or withdraw those. Keep the ledger and its run directory: `herdr-orch report` reads them.

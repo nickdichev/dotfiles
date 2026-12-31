@@ -8,6 +8,8 @@
   "source": "<epic id or plan path>",
   "backend": "battleground",
   "region": "<slug>",
+  "project": {"id": "<project region id>", "name": "<project name>"},
+  "orchestrator_origin": {"region": "<region id you were in, or \"home\">", "x": 0, "y": 0},
   "orchestrator_pane": "<your terminal ID, from bgr whoami>",
   "orchestrator_agent": "orch-<slug>",
   "orchestrator_sessions": ["<$CLAUDE_CODE_SESSION_ID>"],
