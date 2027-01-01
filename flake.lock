@@ -8,11 +8,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1798826157,
-        "narHash": "sha256-uhQkbrWBLdGP/vp2ZUEw4WsRAktnsrEXvl5LcxU3GD0=",
+        "lastModified": 1798828664,
+        "narHash": "sha256-unBwLT9U69QBhUsjKAh0gydclNfUoEJLn86hvp6Yw+U=",
         "owner": "nickdichev",
         "repo": "battleground",
-        "rev": "4e876151f4f68db612d884dce8e25727140e7f88",
+        "rev": "c4dece72ccc4ef95d74ab2aa0226f6f50e57148d",
         "type": "github"
       },
       "original": {
@@ -290,26 +290,6 @@
       }
     },
     "nixpkgs": {
-      "inputs": {
-        "nixpkgs-src": "nixpkgs-src"
-      },
-      "locked": {
-        "lastModified": 1797287355,
-        "narHash": "sha256-wI7wo3NFqzx7qUjZeynMza+sk4A2P2pS/nBc8z+xpnY=",
-        "owner": "cachix",
-        "repo": "devenv-nixpkgs",
-        "rev": "b85fb0e0ef73cf33bd9411b5cb0329e107265c8d",
-        "type": "github"
-      },
-      "original": {
-        "owner": "cachix",
-        "repo": "devenv-nixpkgs",
-        "rev": "b85fb0e0ef73cf33bd9411b5cb0329e107265c8d",
-        "type": "github"
-      }
-    },
-    "nixpkgs-src": {
-      "flake": false,
       "locked": {
         "lastModified": 1797024251,
         "narHash": "sha256-9VCZAHS3oQT7vzDKhjNkBHUmtvBx/83xRaDsR0+qYyc=",
@@ -320,8 +300,8 @@
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixpkgs-unstable",
         "repo": "nixpkgs",
+        "rev": "5845f98838c97f955775009bea141c8e442b692c",
         "type": "github"
       }
     },
