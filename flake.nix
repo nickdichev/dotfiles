@@ -22,7 +22,7 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
-    # Canvas of herdr-core terminals; only its `bgr` CLI is installed (modules/herdr.nix).
+    # Canvas of herdr-core terminals; bgr everywhere, or the app where asked (modules/battleground.nix).
     # Not following nixpkgs: its crane and rust-overlay pins go with its own.
     battleground.url = "github:nickdichev/battleground";
 
@@ -91,6 +91,7 @@
         ai = import ./modules/ai.nix { inherit inputs; };
         applications = import ./modules/applications.nix { inherit inputs; };
         audacity = import ./modules/audacity.nix;
+        battleground = import ./modules/battleground.nix { inherit inputs; };
         base = import ./modules/base.nix;
         dev = import ./modules/dev.nix { inherit inputs; };
         fonts = import ./modules/fonts.nix;

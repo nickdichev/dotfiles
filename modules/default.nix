@@ -20,6 +20,7 @@ in
     (import ./dev.nix { inherit inputs; })
     ./fonts.nix
     ./git.nix
+    (import ./battleground.nix { inherit inputs; })
     (import ./herdr.nix { inherit inputs; })
     ./media-processing.nix
     (import ./maintenance.nix { inherit inputs; })
