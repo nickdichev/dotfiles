@@ -48,32 +48,38 @@ Pick a short slug for the run from the epic ID or the plan name (lowercase, `[a-
 
 ### Stay in your project
 
-The Battleground canvas is split into **projects**: each is a canvas of its own. A project is a region with `meta.kind = "project"`; a workspace (an ordinary region, like the run's) belongs to a project when its `meta.project` holds that project's id. Everything else is the **Inbox**: each machine's `home` and every region without `meta.project`. A region made with a bare `bgr region create` is in the Inbox, so moving yourself into it pulls you out of the project the user put you in. The run stays in the project you were started in: you, the watcher and every worker.
+The Battleground canvas is split into **projects**: each is a canvas of its own. A project is a region with `meta.kind = "project"`; a workspace (an ordinary region, like the run's) belongs to a project when its `meta.project` holds that project's id. Everything else is the **Inbox**: each machine's `home` and every region without `meta.project`. A region in another project, or in none, pulls you out of the project the user put you in if you move into it. The run stays in the project you were started in: you, the watcher and every worker.
 
-Find where you are before you create or move anything. A terminal can have entries in more than one region; the one with the newest `placed` is the one that shows it:
+Find where you are before you create or move anything. `bgr whoami` says it, reading every machine's regions (projects live on the core of the computer running the app, which is often not the machine you run on):
+
+```bash
+bgr whoami | jq '{id, has_project: has("project"), region, project}'
+```
+
+- **`has_project` is `false`**: this machine's `bgr` is older than projects, and everything you create would land in the Inbox. Don't create or move anything: tell the user that `bgr` on this machine (`hostname`) needs updating, and stop.
+- **`project` is set** (`{id, machine, name, home}`): that is the run's project. `region` is the region that shows you (the project itself when you are loose in it, or one of its workspaces).
+- **`project` is `null` and `region` is set**: you are in the Inbox (`home`, or a workspace in no project); the run has no project.
+- **Both `null`**: no machine `bgr` can reach has your entry (for example the app computer isn't in `hc machine ls`), so you can't tell where you are. **Don't move yourself** (skip `bgr region move self` below, and the move back at the end), create the region with `--project inbox`, and say in your first CTO summary that the run's region is in the Inbox and why.
+
+Your position, for placing the run's region next to you: a terminal can have entries in more than one region; the one with the newest `placed` shows it.
 
 ```bash
 me=$(bgr whoami | jq -r .id)
-bgr region list | jq --arg me "$me" '
+bgr region list --all | jq --arg me "$me" '
   [ .[] as $r | $r.nodes[] | select(.kind == "terminal" and .what == $me)
-    | {id: $r.id, name: $r.name, home: $r.home, meta: $r.meta, x, y, placed} ]
+    | {id: $r.id, machine: $r.machine, x, y, placed} ]
   | max_by(.placed)'
 ```
 
-- `meta.kind == "project"`: you are loose in that project; its `id` is the run's project.
-- `meta.project` is set: you are in a workspace of that project. The value is the project's id (or its name, if only one project has it); look up its id in `bgr region list`.
-- `home`, or a region without `meta.project`: you are in the Inbox; the run has no project.
-- **No entry at all**: `bgr region list` shows only the regions on your own machine's core, and projects live on the computer running the app. If you run on another machine (a remote terminal shown in that computer's project), your entry is on the app computer's core. Run the same query with `bgr --host <m> region list` for each machine in `hc machine ls`. If one has your entry, use it as above; note that its regions are on that machine, and you will still create the run's region on your own. If none does, you can't tell where you are: **don't move yourself** (skip `bgr region move self` below, and the move back at the end), make the region without `--meta`, and say in your first CTO summary that the run's region is in the Inbox and why.
-
-Record the project's id and name as `project`, and the region you were in (its id, or `"home"`) and your `x`, `y` as `orchestrator_origin` in the ledger (see [references/ledger.md](references/ledger.md)). Then name yourself and make the run's workspace **in that project**, next to where you are:
+Record the project's id and name as `project`, and the region you were in (`region.id`, or `"home"`) and your `x`, `y` as `orchestrator_origin` in the ledger (see [references/ledger.md](references/ledger.md)). Then name yourself and make the run's workspace **in that project**, next to where you are:
 
 ```bash
 bgr set --name "orch-<slug>" --role orchestrator
-bgr region create "<slug>" --meta project=<project id> --rect=<x-40>,<y-60>,1400,900   # prints its id
+bgr region create "<slug>" --project <project id> --rect=<x-40>,<y-60>,1400,900   # prints {id, name, project}
 bgr region move self "<slug>"
 ```
 
-In the Inbox, leave out `--meta`. Canvas coordinates can be negative, so keep the `=` in `--rect=` and `--at=`. Then check: `bgr region list` must show the new region with `meta.project` = the project's id, and you in it. If it doesn't, move yourself back (`bgr region move self <origin id> --at=<x>,<y>`), fix the region with `bgr region set "<slug>" --meta project=<project id>`, and move again.
+`--project` takes the id wherever the project lives; in the Inbox, pass `--project inbox`. Without `--project`, `region create` also uses your project, but naming it keeps the run's region in the project you recorded. If you have no position (no entry found), leave out `--rect`. Canvas coordinates can be negative, so keep the `=` in `--rect=` and `--at=`. Then check: the `project` that `region create` printed must be the project you recorded (`null` in the Inbox), and `bgr whoami`'s `region` must now be `<slug>` with the same `project`. If not, move yourself back (`bgr region move self <origin id> --at=<x>,<y>`), fix the region with `bgr region set "<slug>" --meta project=<project id>`, and move again.
 
 Never move a node of this run into `home` or into a region of another project: `home` is the Inbox. The only moves of yourself are the one above and the one back when the run finishes.
 
