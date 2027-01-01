@@ -111,6 +111,13 @@ in
             recursive = true;
           };
         };
+
+        # Home Manager owns the skill links above. Without this, terminal-browser
+        # re-links its skill as a whole-directory store symlink on first run
+        # after each upgrade, which blocks Home Manager activation.
+        xdg.stateFile."terminal-browser/skills-choice" = lib.mkIf terminalBrowserSupported {
+          text = "no\n";
+        };
       })
     ]
   );
