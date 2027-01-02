@@ -151,6 +151,7 @@
           herdr-orch = self.packages.${pkgs.system}.herdr-orch;
         }
         // import ./tests/agent-desk.nix { inherit pkgs; }
+        // import ./tests/battleground.nix { inherit pkgs; }
       );
 
       formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
