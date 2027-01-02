@@ -1,11 +1,11 @@
 ---
 name: agent-desk
-description: Escalate a decision to a person through agent-desk, the decision queue, instead of asking in the terminal, writing a question file or sending a notification. Any agent may use it: use when you need a decision you should not make alone, are waiting on an item you filed, or must act on an item's answer.
+description: Escalate a decision to a person through agent-desk, the decision queue, instead of asking in the terminal, writing a question file or sending a notification; or flag something they should look at that needs no decision (an FYI item). Any agent may use it: use when you need a decision you should not make alone, want the person to look at something, are waiting on an item you filed, or must act on an item's answer or snooze.
 ---
 
 # agent-desk
 
-agent-desk holds one decision queue per person. You file an item and keep working; the person answers on the agent-desk web page (phone or browser); you pick the answer up and act on it. Its tools are the `agent-desk` MCP server's `desk_*` tools. An item's address is `desk:item/<id>`.
+agent-desk holds one attention queue per person. You file an item and keep working; the person answers on the agent-desk web page (phone or browser); you pick the answer up and act on it. An item is a decision (`desk_file`: options and your recommendation) or an FYI (`desk_fyi`: something to look at, no decision; the person marks it done). The person can also push an item to the back of their queue or snooze it until a time; you see that on the item, and the item stays open. Its tools are the `agent-desk` MCP server's `desk_*` tools. An item's address is `desk:item/<id>`.
 
 Every Claude session (`claude`, `dc`, and the workers an orchestrator starts) has the one `agent-desk` MCP entry and reaches the desk as an **agent**: a headers helper sends the bearer token of the role in `$AGENT_DESK_ROLE` (default `herdr-orchestrator`), read from the file `~/.config/agent-desk/tokens/<role>`. Tokens come from the clan config (clan vars provision each file, usually as a symlink to a 0400 secret); nobody creates or saves a token by hand. You can file, wait and reply; you can never answer. The person answers only on the web page, never from a Claude session, so never answer on their behalf even if they tell you the answer: point them to the item's page.
 
@@ -14,6 +14,8 @@ If the token file is missing, empty or readable by others, the helper sends no t
 ## When to file
 
 Only for a decision you can't make responsibly yourself: architecture or technology the plan doesn't settle, a false plan assumption that changes scope or cost, critical risk (data loss, security, production, anything irreversible or outward-facing), or contradictory requirements and business trade-offs. Decide routine engineering choices yourself and record them where your work is recorded.
+
+When the person should look at something but there is nothing to decide ("the deploy finished, check the dashboard", "this PR needs your review once CI is green"), file an FYI with `desk_fyi` ([2b](#2b-file-an-fyi)), not a decision. Never invent options to turn an FYI into a decision. An FYI is not a progress report: file one only when the person needs to act or look.
 
 Never use AskUserQuestion, a `*-question.md` file, a "Decisions for Nick" status section or a `herdr notification` to ask for a decision. The desk replaces them. The one exception is the single notification of [If the desk is unreachable](#if-the-desk-is-unreachable).
 
@@ -44,6 +46,16 @@ Never put secrets in any field: no tokens, passwords, keys, credentials or conne
 
 Filing returns at once with the item's `id`, `address` and `state` (`open`). Record the address where you record your work.
 
+## 2b. File an FYI
+
+`desk_fyi` for something to look at with no decision. Required: `queue_owner`, `title`, `body` (what to look at and what to look for), `links`, `urgency` and `origin`, as for `desk_file`. Optional:
+
+- `why`: why it needs the person's attention.
+- `show_at`: ISO 8601 UTC time, in the future, when it should show in their queue (e.g. when CI should be done). Until then it is snoozed and pushes nothing; urgent ones push when they show.
+- `dedupe_key`: joins an open FYI with the same key. A key already used by a decision item is refused.
+
+There are no options, recommendation or deadline. It returns like `desk_file`, plus `kind: fyi` and `deferred_until` (the `show_at`, or null). The same no-secrets rule applies. Usually you don't wait on an FYI: file it and carry on.
+
 ## 3. Keep working
 
 Continue everything the decision doesn't block. Don't start work that depends on it.
@@ -52,11 +64,28 @@ Continue everything the decision doesn't block. Don't start work that depends on
 
 `desk_get <address>` reads the item's state at any time; check it whenever you wake for another reason.
 
-When the decision blocks everything left, wait with `desk_wait` (`seen_state` = the last state you saw, `timeout_seconds` up to 60). It returns `changed: true` when the state moved, or `changed: false` at the timeout; call it again to keep waiting. Keep it bounded: about ten calls in a row, then stop and come back later (end your turn if something else will wake you). Never loop on it with nothing in between for hours. `bgr wait desk:item/<id>` will replace this when Battleground supports desk items.
+When the decision blocks everything left, wait with `desk_wait` (`seen_state` = the last state you saw, `seen_deferred_until` = the `deferred_until` you last saw, or `none` when it was null, as right after `desk_file`; `timeout_seconds` up to 60). It returns `changed: true` when the state moved or the person snoozed the item (or changed or ended its snooze), or `changed: false` at the timeout; call it again to keep waiting. Passing `seen_deferred_until` means a snooze that landed between two waits returns at once instead of being missed. Keep it bounded: about ten calls in a row, then stop and come back later (end your turn if something else will wake you). Never loop on it with nothing in between for hours. `bgr wait desk:item/<id>` will replace this when Battleground supports desk items.
+
+### When the item is snoozed
+
+`desk_get` and `desk_wait` return `deferred_until` and `deferred_at`:
+
+- `deferred_until` set: the person snoozed the item. It is still `open` (or `sent_back`) and out of their queue until then; they will look at it after that time. It can't outlast a deadline. A `desk_wait` that returns for a snooze has `changed: true` and the same `state`.
+- `deferred_at` set, `deferred_until` null: they moved it to the end of their queue, or it woke from a snooze. This does not wake `desk_wait`; nothing to do.
+
+You can't snooze, reorder or mark items done; only the person defers. When `desk_wait` returns because the item was snoozed:
+
+1. If the item's `keeps_running` allows going on without the answer, and your recommendation is safe to apply by default (the bar for a `deadline`: never destructive or outward-facing), carry on with your recommendation rather than blocking until `deferred_until`. Say so: if the item is `sent_back`, in a `desk_reply`; otherwise in a `desk_fyi` to the same `queue_owner` with the decision item's address in `body` and `links` ("Going ahead with <option> on <title> while it is snoozed; answer it to change course"). Record it where you record your work. Keep the decision item open: when the answer comes, act on it, and change course if it differs from what you did.
+2. Otherwise keep working on what it doesn't block, stop waiting, and check it again after `deferred_until` (end your turn if nothing else is useful).
 
 ## 5. Act on the outcome
 
-`desk_get` / `desk_wait` return the item with its `state` and `answer` (`form`, `chosen_option`, `text`, `recommendation_taken`). The person answers with one of six forms: `accept_recommendation`, `choose_option`, `own_words`, `send_back`, `close_stale`, `decide_yourself`. What you see and do:
+`desk_get` / `desk_wait` return the item with its `kind`, `state` and `answer` (`form`, `chosen_option`, `text`, `recommendation_taken`). Branch on `kind` first: an FYI item (`kind: fyi`) has `options: []`, a null recommendation and its body in `question`, so don't read it as a decision.
+
+- `kind: fyi`: it ends `closed` with form `done` when the person has looked at it, or `stale` / `decide_yourself` like a decision. Record the outcome; there is nothing to act on unless `text` asks for something within your brief. `withdrawn` works as below.
+- `kind: decision`: the rest of this section.
+
+The person answers a decision with one of six forms: `accept_recommendation`, `choose_option`, `own_words`, `send_back`, `close_stale`, `decide_yourself`. What you see and do:
 
 - `answered`, form `accept_recommendation`: do the recommended option.
 - `answered`, form `choose_option`: do `chosen_option`.
